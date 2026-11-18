@@ -36,6 +36,12 @@ public:
     // Returns the declared path even if the source is missing; empty means no source (e.g. materials).
     virtual std::string assetSourceFile(const std::string& metaFilePath) = 0;
 
+    // Makes specified meta file refer to the source with specified file name, located next to the meta file.
+    virtual bool setAssetSourceFile(const std::string& metaFilePath, const std::string& sourceFileName) = 0;
+
+    // Assigns new uids to all the prims of specified meta file, so it becomes an independent asset.
+    virtual bool regenerateAssetUids(const std::string& metaFilePath) = 0;
+
     virtual std::string_view assetFileFilter() const = 0;
     virtual std::string_view assetFileExtension() const = 0;
 

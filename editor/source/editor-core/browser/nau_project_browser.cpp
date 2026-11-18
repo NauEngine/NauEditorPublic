@@ -244,7 +244,9 @@ NauProjectBrowser::NauProjectBrowser(NauShortcutHub* shortcutHub, NauWidget* par
         });
 
         setCursor(Qt::CursorShape::BusyCursor);
-        NauFileOperations::duplicate(indexes);
+        if (!NauFileOperations::duplicate(indexes)) {
+            QMessageBox::warning(this, tr("NauEditor"), tr("Failed to duplicate some of the selected item(s)."));
+        }
     });
 
     connect(m_fileOperationMenu.get(), &NauProjectBrowserFileOperationsMenu::eventRenameRequested,

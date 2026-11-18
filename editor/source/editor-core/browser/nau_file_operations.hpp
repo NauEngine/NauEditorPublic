@@ -23,6 +23,12 @@ public:
     {
         // Returns the declared source path, including a missing source; empty means no source.
         std::function<QString(const QString& metaFilePath)> sourcePath;
+
+        // Makes meta file refer to the source with specified file name.
+        std::function<bool(const QString& metaFilePath, const QString& sourceFileName)> setSource;
+
+        // Assigns new uids to meta file, so it becomes an independent asset.
+        std::function<bool(const QString& metaFilePath)> regenerateUids;
     };
 
     static void setAssetMetaOperations(AssetMetaOperations operations);
@@ -47,7 +53,11 @@ public:
     // Finds other meta files referencing the same source, excluding ignored paths.
     static QStringList assetsSharingSource(const QString& path, const QStringList& ignored = {});
 
-    static void duplicate(const QModelIndexList& indexes);
+    // Copies assets with their sources and new UIDs; removes created items on failure.
+    static bool copyPaths(const QStringList& srcPaths, const QString& dstDir);
+
+    // Returns false if any selected item could not be duplicated.
+    static bool duplicate(const QModelIndexList& indexes);
 
     // Returns available file name if specified exists.
     // New file name is generated via generateFileName().

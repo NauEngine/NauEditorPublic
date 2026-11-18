@@ -376,6 +376,12 @@ void NauEditor::initAssetManagerModule()
         [&assetProcessor](const QString& metaFilePath) {
             return QString::fromStdString(assetProcessor.assetSourceFile(metaFilePath.toStdString()));
         },
+        [&assetProcessor](const QString& metaFilePath, const QString& sourceFileName) {
+            return assetProcessor.setAssetSourceFile(metaFilePath.toStdString(), sourceFileName.toStdString());
+        },
+        [&assetProcessor](const QString& metaFilePath) {
+            return assetProcessor.regenerateAssetUids(metaFilePath.toStdString());
+        },
     });
     m_assetManager->initialize(*m_project);
 

@@ -19,6 +19,10 @@
 #include "nau/usd_meta_tools/usd_meta_info.h"
 
 #include <pxr/usd/ar/defineResolver.h>
+#include <pxr/usd/sdf/layer.h>
+#include <pxr/usd/usd/attribute.h>
+#include <pxr/usd/usd/primRange.h>
+#include <pxr/usd/usd/stage.h>
 
 #include "nau/service/service_provider.h"
 #include "nau/assets/asset_db.h"
@@ -220,6 +224,59 @@ std::string NauUsdAssetProcessor::assetSourceFile(const std::string& metaFilePat
     }
 
     return std::string();
+}
+
+bool NauUsdAssetProcessor::setAssetSourceFile(const std::string& metaFilePath, const std::string& sourceFileName)
+{
+    auto stage = pxr::UsdStage::Open(metaFilePath, pxr::UsdStage::LoadNone);
+    if (!stage) {
+        return false;
+    }
+
+    const auto pathToken = pxr::TfToken("path");
+    std::string oldSourceFileName;
+
+    for (const pxr::UsdPrim& prim : stage->TraverseAll()) {
+        auto pathAttribute = prim.GetAttribute(pathToken);
+
+        pxr::SdfAssetPath assetPath;
+        if (!pathAttribute || !pathAttribute.Get(&assetPath)) {
+            continue;
+        }
+
+        oldSourceFileName = assetPath.GetAssetPath();
+        if (!pathAttribute.Set(pxr::SdfAssetPath(sourceFileName))) {
+            return false;
+        }
+    }
+
+    if (oldSourceFileName.empty()) {
+        return false;
+    }
+
+    // Payloads of the prims refer to the source file too.
+    stage->GetRootLayer()->UpdateCompositionAssetDependency(oldSourceFileName, sourceFileName);
+
+    return stage->GetRootLayer()->Save();
+}
+
+bool NauUsdAssetProcessor::regenerateAssetUids(const std::string& metaFilePath)
+{
+    auto stage = pxr::UsdStage::Open(metaFilePath, pxr::UsdStage::LoadNone);
+    if (!stage) {
+        return false;
+    }
+
+    const auto uidToken = pxr::TfToken("uid");
+
+    for (const pxr::UsdPrim& prim : stage->TraverseAll()) {
+        auto uidAttribute = prim.GetAttribute(uidToken);
+        if (uidAttribute && !uidAttribute.Set(nau::toString(nau::Uid::generate()))) {
+            return false;
+        }
+    }
+
+    return stage->GetRootLayer()->Save();
 }
 
 std::string_view NauUsdAssetProcessor::assetFileFilter() const
