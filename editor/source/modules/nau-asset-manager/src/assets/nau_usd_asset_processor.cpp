@@ -16,6 +16,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <vector>
 #include "nau/usd_meta_tools/usd_meta_info.h"
 
 #include <pxr/usd/ar/defineResolver.h>
@@ -235,6 +236,7 @@ bool NauUsdAssetProcessor::setAssetSourceFile(const std::string& metaFilePath, c
 
     const auto pathToken = pxr::TfToken("path");
     std::string oldSourceFileName;
+    std::vector<pxr::UsdAttribute> sourceAttributes;
 
     for (const pxr::UsdPrim& prim : stage->TraverseAll()) {
         auto pathAttribute = prim.GetAttribute(pathToken);
@@ -244,20 +246,38 @@ bool NauUsdAssetProcessor::setAssetSourceFile(const std::string& metaFilePath, c
             continue;
         }
 
-        oldSourceFileName = assetPath.GetAssetPath();
-        if (!pathAttribute.Set(pxr::SdfAssetPath(sourceFileName))) {
+        const auto& source = assetPath.GetAssetPath();
+        if (source.empty()) continue;
+        if (!oldSourceFileName.empty() && oldSourceFileName != source) {
+            NED_WARNING("Unable to change source of {}: multiple source paths", metaFilePath);
             return false;
         }
+        oldSourceFileName = source;
+        sourceAttributes.push_back(pathAttribute);
     }
 
     if (oldSourceFileName.empty()) {
         return false;
     }
 
-    // Payloads of the prims refer to the source file too.
-    stage->GetRootLayer()->UpdateCompositionAssetDependency(oldSourceFileName, sourceFileName);
+    // UsdStage::Open can share a cached layer. Restore its content on failure too.
+    const auto layer = stage->GetRootLayer();
+    const auto original = pxr::SdfLayer::CreateAnonymous();
+    original->TransferContent(layer);
+    for (const auto& attribute : sourceAttributes) {
+        if (!attribute.Set(pxr::SdfAssetPath(sourceFileName))) {
+            layer->TransferContent(original);
+            return false;
+        }
+    }
 
-    return stage->GetRootLayer()->Save();
+    // Payloads of the prims refer to the source file too.
+    layer->UpdateCompositionAssetDependency(oldSourceFileName, sourceFileName);
+    if (!layer->Save()) {
+        layer->TransferContent(original);
+        return false;
+    }
+    return true;
 }
 
 bool NauUsdAssetProcessor::regenerateAssetUids(const std::string& metaFilePath)
