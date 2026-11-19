@@ -98,7 +98,7 @@ void NauUISceneSynchronizer::unloadUIScene(nau::scene::IWorld::WeakRef uiWorld)
 
 // ** NauUsdUIAssetEditorSynchronizer
 
-NauUsdUIAssetEditorSynchronizer::NauUsdUIAssetEditorSynchronizer(const NauUsdSceneUndoRedoSystemPtr& undoRedoSystem, const NauUsdSelectionContainerPtr& selectionContainer)
+NauUsdUIAssetEditorSynchronizer::NauUsdUIAssetEditorSynchronizer(const NauUsdSceneUndoRedoSystemPtr& undoRedoSystem, const NauDocumentSelectionContainerPtr& selectionContainer)
     : m_sceneUndoRedoSystem(undoRedoSystem)
     , m_selectionContainer(selectionContainer)
     , m_sceneSynchronizer(std::make_unique<NauUISceneSynchronizer>())

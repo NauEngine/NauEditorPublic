@@ -11,6 +11,7 @@
 #include "nau/NauComponentSchema/nauComponent.h"
 
 #include "nau/utils/nau_usd_editor_utils.hpp"
+#include "nau/document-usd/nau_usd_selection_utils.hpp"
 #include "usd_proxy/usd_prim_proxy.h"
 
 #include <pxr/base/gf/frustum.h>
@@ -20,7 +21,7 @@
 
 // ** NauObjectTools
 
-NauObjectTools::NauObjectTools(NauUsdSelectionContainerPtr container)
+NauObjectTools::NauObjectTools(NauDocumentSelectionContainerPtr container)
         : m_applyDeltaCallbackId(), m_stoppedUsingCallbackId(), m_container(container)
 {
     init();
@@ -52,7 +53,7 @@ void NauObjectTools::updateBasis()
 {
     for (auto& gizmo: m_gizmos) {
         if (gizmo->isActive()) {
-            auto primTransform = NauUsdPrimUtils::worldPrimTransform(m_container->selection().back());
+            auto primTransform = NauUsdPrimUtils::worldPrimTransform(NauUsdSelectionUtils::selectedPrims(*m_container).back());
             const nau::math::mat4 transform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
             gizmo->setBasis(transform);
         }
@@ -83,7 +84,7 @@ nau::math::mat4 NauObjectTools::transform(const nau::math::mat4& transform, cons
 
 void NauObjectTools::applyDeltaToSelection(nau::math::vec3 delta)
 {
-    for (auto selected: m_container->selection()) {
+    for (auto selected: NauUsdSelectionUtils::selectedPrims(*m_container)) {
         auto primTransform = NauUsdPrimUtils::localPrimTransform(selected);
         const nau::math::mat4 oldTransform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
         const pxr::GfMatrix4d newTransform = NauUsdEditorMathUtils::nauMatrixToGfMatrix(transform(oldTransform, delta));
@@ -93,7 +94,7 @@ void NauObjectTools::applyDeltaToSelection(nau::math::vec3 delta)
 
 void NauObjectTools::init()
 {
-    auto selection = m_container->selection();
+    auto selection = NauUsdSelectionUtils::selectedPrims(*m_container);
 
     for (auto& gizmo: m_gizmos) {
         // set gizmo pivot if there is a selected object
@@ -119,8 +120,8 @@ void NauObjectTools::init()
         });
     }
 
-    auto selectionChangedLambda = [this](const NauUsdPrimsSelection& selection) {
-        onSelectionChanged(selection);
+    auto selectionChangedLambda = [this](const NauDocumentSelection&) {
+        onSelectionChanged(NauUsdSelectionUtils::selectedPrims(*m_container));
     };
     m_selectionChangedCallbackId = m_container->selectionChangedDelegate.addCallback(selectionChangedLambda);
 
@@ -152,7 +153,7 @@ void NauObjectTools::startUse()
 {
     m_originalSelectedObjectsTransform.clear();
 
-    for (auto selected: m_container->selection()) {
+    for (auto selected: NauUsdSelectionUtils::selectedPrims(*m_container)) {
         m_originalSelectedObjectsTransform[selected.GetPrimPath().GetString()] = NauUsdPrimUtils::localPrimTransform(selected);
     }
 }

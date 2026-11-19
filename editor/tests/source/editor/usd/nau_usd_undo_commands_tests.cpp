@@ -10,7 +10,8 @@
 
 #include "nau/prim-factory/nau_usd_prim_creator.hpp"
 #include "nau/prim-factory/nau_usd_prim_factory.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/document-usd/nau_usd_document.hpp"
+#include "nau/document-usd/nau_usd_selection_utils.hpp"
 #include "nau/undo-redo/nau_usd_scene_commands.hpp"
 #include "nau/undo-redo/nau_usd_selection_commands.hpp"
 #include "nau/utils/nau_usd_editor_utils.hpp"
@@ -549,22 +550,24 @@ TEST_F(NauUsdUndoCommandsTests, selectionChangedExecuteUndoRedo)
     defineXform("/B", "B", translation(0, 0, 0));
     const NauSceneSnapshot before = snapshot();
 
-    auto selection = std::make_shared<NauUsdSelectionContainer>();
-    selection->updateFromPaths(m_stage, { "/A" });
+    auto selection = std::make_shared<NauDocumentSelectionContainer>();
+    selection->setDocument(m_undoRedo.currentDocument());
+    NauUsdSelectionUtils::updateFromPaths(*selection, { "/A" });
 
     int broadcasts = 0;
-    selection->selectionChangedDelegate.addCallback([&broadcasts](const NauUsdPrimsSelection&) { ++broadcasts; });
+    selection->selectionChangedDelegate.addCallback([&broadcasts](const NauDocumentSelection&) { ++broadcasts; });
 
     auto selectedPaths = [&selection] {
         std::vector<std::string> paths;
-        for (const auto& prim : selection->selection()) {
+        for (const auto& prim : NauUsdSelectionUtils::selectedPrims(*selection)) {
             paths.push_back(prim.GetPath().GetString());
         }
         return paths;
     };
 
-    const NauUsdPrimsSelection oldSelection = selection->selection();
-    const NauUsdPrimsSelection newSelection = { m_stage->GetPrimAtPath(PXR_NS::SdfPath("/B")) };
+    const auto& document = dynamic_cast<const NauUsdDocument&>(*m_undoRedo.currentDocument());
+    const NauDocumentSelection oldSelection = selection->selection();
+    const NauDocumentSelection newSelection = { document.nodeFromPath(PXR_NS::SdfPath("/B")) };
 
     // Act
     m_undoRedo.addCommand<NauCommandSelectionChanged>(selection, oldSelection, newSelection);

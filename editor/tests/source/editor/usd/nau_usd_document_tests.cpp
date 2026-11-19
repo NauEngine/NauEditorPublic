@@ -9,6 +9,7 @@
 #include "nau_gtest_printers.hpp"
 
 #include "nau/document-usd/nau_usd_document_factory.hpp"
+#include "nau/document-usd/nau_usd_selection_utils.hpp"
 #include "nau/prim-factory/nau_usd_prim_creator.hpp"
 #include "nau/prim-factory/nau_usd_prim_factory.hpp"
 #include "nau/utils/nau_usd_editor_utils.hpp"
@@ -1133,6 +1134,90 @@ TEST_F(NauDocumentCommandsTests, assetReferenceUndoPutsBackPreviousReferences)
     EXPECT_EQ(afterExecute, expected);
     EXPECT_TRUE(undone);
     EXPECT_EQ(afterUndo, before);
+}
+
+
+// ** Selection
+
+TEST_F(NauDocumentCommandsTests, selectionFollowsNodeThroughReparent)
+{
+    // Arrange
+    defineXform("/A", "A", translation(0, 0, 0));
+    defineXform("/B", "B", translation(0, 0, 0));
+    defineXform("/A/Child", "Child", translation(0, 0, 0));
+    NauDocumentSelectionContainer selection;
+    selection.setDocument(m_document);
+    NauUsdSelectionUtils::updateFromPaths(selection, { "/A/Child" });
+
+    // Act
+    m_undoRedo.addCommand<NauCommandReparentNode>(node("/A/Child"), node("/B"));
+    const PXR_NS::SdfPath afterReparent = NauUsdSelectionUtils::lastSelectedPath(selection);
+    const bool undone = undo();
+    const PXR_NS::SdfPath afterUndo = NauUsdSelectionUtils::lastSelectedPath(selection);
+
+    // Assert
+    EXPECT_EQ(afterReparent, PXR_NS::SdfPath("/B/Child"));
+    EXPECT_TRUE(undone);
+    EXPECT_EQ(afterUndo, PXR_NS::SdfPath("/A/Child"));
+}
+
+TEST_F(NauDocumentCommandsTests, removedSelectedNodeResolvesAgainAfterUndo)
+{
+    // Arrange
+    defineXform("/Obj", "Obj", translation(0, 0, 0));
+    NauDocumentSelectionContainer selection;
+    selection.setDocument(m_document);
+    NauUsdSelectionUtils::updateFromPaths(selection, { "/Obj" });
+
+    // Act
+    m_undoRedo.addCommand<NauCommandRemoveNode>(node("/Obj"));
+    const NauUsdPrimsSelection afterRemove = NauUsdSelectionUtils::selectedPrims(selection);
+    const bool undone = undo();
+    const NauUsdPrimsSelection afterUndo = NauUsdSelectionUtils::selectedPrims(selection);
+
+    // Assert
+    ASSERT_EQ(afterRemove.size(), 1u);
+    EXPECT_FALSE(afterRemove.front().IsValid());
+    EXPECT_TRUE(undone);
+    ASSERT_EQ(afterUndo.size(), 1u);
+    EXPECT_EQ(afterUndo.front().GetPath(), PXR_NS::SdfPath("/Obj"));
+}
+
+TEST_F(NauUsdDocumentTests, selectionSkipsPathsWithoutPrim)
+{
+    // Arrange
+    defineXform("/A", "A", translation(0, 0, 0));
+    NauDocumentSelectionContainer selection;
+    selection.setDocument(m_document);
+
+    // Act
+    NauUsdSelectionUtils::updateFromPaths(selection, { "/A", "/Missing" });
+    NauUsdSelectionUtils::addFromPath(selection, PXR_NS::SdfPath("/AlsoMissing"));
+
+    // Assert
+    EXPECT_EQ(selection.selection(), NauDocumentSelection{ node("/A") });
+    EXPECT_EQ(selection.lastSelected(), node("/A"));
+}
+
+TEST_F(NauUsdDocumentTests, settingDocumentClearsSelectionWithoutNotifying)
+{
+    // Arrange
+    defineXform("/A", "A", translation(0, 0, 0));
+    NauDocumentSelectionContainer selection;
+    selection.setDocument(m_document);
+    NauUsdSelectionUtils::updateFromPaths(selection, { "/A" });
+    int broadcasts = 0;
+    selection.selectionChangedDelegate.addCallback([&broadcasts](const NauDocumentSelection&) { ++broadcasts; });
+
+    // Act
+    selection.setDocument(nullptr);
+
+    // Assert
+    EXPECT_TRUE(selection.selection().empty());
+    EXPECT_FALSE(selection.lastSelected());
+    EXPECT_TRUE(NauUsdSelectionUtils::lastSelectedPath(selection).IsEmpty());
+    EXPECT_TRUE(NauUsdSelectionUtils::selectedPrims(selection).empty());
+    EXPECT_EQ(broadcasts, 0);
 }
 
 

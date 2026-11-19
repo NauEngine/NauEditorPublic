@@ -7,7 +7,7 @@
 
 #include "nau/nau_ui_asset_editor_synchronizer_config.hpp"
 #include "nau/undo-redo/nau_usd_scene_undo_redo.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_document_selection_container.hpp"
 #include "usd_translator/usd_translator.h"
 #include "nau/nau_delegate.hpp"
 
@@ -54,7 +54,7 @@ private:
 class NAU_USD_UI_EDITOR_SYNCHRONIZER_API NauUsdUIAssetEditorSynchronizer
 {
 public:
-    NauUsdUIAssetEditorSynchronizer(const NauUsdSceneUndoRedoSystemPtr& undoRedoSystem, const NauUsdSelectionContainerPtr& selectionContainer);
+    NauUsdUIAssetEditorSynchronizer(const NauUsdSceneUndoRedoSystemPtr& undoRedoSystem, const NauDocumentSelectionContainerPtr& selectionContainer);
     ~NauUsdUIAssetEditorSynchronizer() = default;
 
     void onEditorSceneChanged(pxr::UsdStageRefPtr editorScene, nau::scene::IWorld::WeakRef uiWorld);
@@ -67,6 +67,6 @@ private:
 
 private:
     NauUsdSceneUndoRedoSystemPtr m_sceneUndoRedoSystem;
-    NauUsdSelectionContainerPtr m_selectionContainer;
+    NauDocumentSelectionContainerPtr m_selectionContainer;
     std::unique_ptr<NauUISceneSynchronizer> m_sceneSynchronizer;
 };

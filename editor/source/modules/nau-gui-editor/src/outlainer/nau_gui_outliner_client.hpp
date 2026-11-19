@@ -16,7 +16,7 @@ class NAU_GUI_EDITOR_API NauGuiOutlinerClient : public NauUsdOutlinerClient
     Q_OBJECT
 
 public:
-    NauGuiOutlinerClient(NauWorldOutlinerWidget* outlinerWidget, NauWorldOutlineTableWidget& outlinerTab, const NauUsdSelectionContainerPtr& selectionContainer);
+    NauGuiOutlinerClient(NauWorldOutlinerWidget* outlinerWidget, NauWorldOutlineTableWidget& outlinerTab, const NauDocumentSelectionContainerPtr& selectionContainer);
 
     void rebuildCreationList() override;
 };

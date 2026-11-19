@@ -8,7 +8,7 @@
 #include "nau/viewport/nau_outline_manager_interface.hpp"
 #include "nau/math/dag_color.h"
 #include "nau/scene/scene_object.h"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_usd_normalized_container.hpp"
 #include "nau/nau_usd_scene_synchronizer.hpp"
 
 #include <vector>

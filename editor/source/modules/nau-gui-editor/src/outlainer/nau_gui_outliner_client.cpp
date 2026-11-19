@@ -9,7 +9,7 @@
 //TODO: Refine the api architecture of client-widget interaction in the future
 // ** NauUsdOutlinerClient
 
-NauGuiOutlinerClient::NauGuiOutlinerClient(NauWorldOutlinerWidget* outlinerWidget, NauWorldOutlineTableWidget& outlinerTab, const NauUsdSelectionContainerPtr& selectionContainer)
+NauGuiOutlinerClient::NauGuiOutlinerClient(NauWorldOutlinerWidget* outlinerWidget, NauWorldOutlineTableWidget& outlinerTab, const NauDocumentSelectionContainerPtr& selectionContainer)
     : NauUsdOutlinerClient(outlinerWidget, outlinerTab, selectionContainer)
 {
 }

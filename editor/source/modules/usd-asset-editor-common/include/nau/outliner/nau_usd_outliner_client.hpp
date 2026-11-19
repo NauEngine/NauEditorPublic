@@ -8,7 +8,7 @@
 #include "nau/nau_usd_asset_editor_common_config.hpp"
 #include "nau/outliner/nau_outliner_client_interface.hpp"
 #include "nau/ui-translator/nau_usd_scene_ui_translator.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_document_selection_container.hpp"
 #include "nau/nau_usd_scene_config.hpp"
 
 #include <pxr/usd/usd/prim.h>
@@ -23,7 +23,7 @@ class NAU_USD_ASSET_EDITOR_COMMON_API NauUsdOutlinerClient : public NauOutlinerC
 {
     Q_OBJECT
 public:
-    NauUsdOutlinerClient(NauWorldOutlinerWidget* outlinerWidget, NauWorldOutlineTableWidget& outlinerTab, const NauUsdSelectionContainerPtr& selectionContainer);
+    NauUsdOutlinerClient(NauWorldOutlinerWidget* outlinerWidget, NauWorldOutlineTableWidget& outlinerTab, const NauDocumentSelectionContainerPtr& selectionContainer);
 
     NauWorldOutlinerWidget* outlinerWidget();
 
@@ -70,7 +70,7 @@ private:
 
 private:
     PXR_NS::UsdStageRefPtr m_currentScene;
-    NauUsdSelectionContainerPtr m_selectionContainer;
+    NauDocumentSelectionContainerPtr m_selectionContainer;
     std::vector<pxr::UsdPrim> m_bufferItems;
 
     NauWorldOutlinerWidget* m_outlinerWidget;

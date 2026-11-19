@@ -7,13 +7,14 @@
 #include "nau/math/math.h"
 
 #include "nau/utils/nau_usd_editor_utils.hpp"
+#include "nau/document-usd/nau_usd_selection_utils.hpp"
 
 #include <algorithm>
 
 
 // ** NauTransformTool
 
-NauTransformTool::NauTransformTool(std::unique_ptr<NauGizmoAbstract>&& gizmo, NauUsdSelectionContainerPtr container)
+NauTransformTool::NauTransformTool(std::unique_ptr<NauGizmoAbstract>&& gizmo, NauDocumentSelectionContainerPtr container)
     : m_gizmo(std::move(gizmo))
     , m_applyDeltaCallbackId()
     , m_stoppedUsingCallbackId()
@@ -35,7 +36,7 @@ void NauTransformTool::handleMouseInput(QMouseEvent* mouseEvent, float dpi)
 void NauTransformTool::updateBasis()
 {
     if (m_gizmo->isActive()) {
-        auto primTransform = NauUsdPrimUtils::worldPrimTransform(m_container->selection().back());
+        auto primTransform = NauUsdPrimUtils::worldPrimTransform(NauUsdSelectionUtils::selectedPrims(*m_container).back());
         const nau::math::mat4 transform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
         m_gizmo->setBasis(transform);
     }
@@ -51,7 +52,7 @@ void NauTransformTool::setCoordinateSpace(GizmoCoordinateSpace space)
 
 void NauTransformTool::applyDeltaToSelection(nau::math::vec3 delta)
 {
-    for (auto selected : m_container->selection()) {
+    for (auto selected : NauUsdSelectionUtils::selectedPrims(*m_container)) {
         auto primTransform = NauUsdPrimUtils::worldPrimTransform(selected);
         const nau::math::mat4 oldTransform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
         const pxr::GfMatrix4d newTransform = NauUsdEditorMathUtils::nauMatrixToGfMatrix(transform(oldTransform, delta));
@@ -61,7 +62,7 @@ void NauTransformTool::applyDeltaToSelection(nau::math::vec3 delta)
 
 void NauTransformTool::init()
 {
-    auto selection = m_container->selection();
+    auto selection = NauUsdSelectionUtils::selectedPrims(*m_container);
 
     // set gizmo pivot if there is a selected object
     if (!selection.empty()) {
@@ -85,8 +86,8 @@ void NauTransformTool::init()
         stopUse();
     });
 
-    auto selectionChangedLambda = [this](const NauUsdPrimsSelection& selection) {
-        onSelectionChanged(selection);
+    auto selectionChangedLambda = [this](const NauDocumentSelection&) {
+        onSelectionChanged(NauUsdSelectionUtils::selectedPrims(*m_container));
     };
     m_selectionChangedCallbackId = m_container->selectionChangedDelegate.addCallback(selectionChangedLambda);
 }
@@ -104,14 +105,14 @@ void NauTransformTool::startUse()
 {
     m_originalSelectedObjectsTransform.clear();
 
-    for (auto selected : m_container->selection()) {
+    for (auto selected : NauUsdSelectionUtils::selectedPrims(*m_container)) {
         m_originalSelectedObjectsTransform[selected.GetPrimPath().GetString()] = NauUsdPrimUtils::localPrimTransform(selected);;
     }
 }
 
 void NauTransformTool::stopUse()
 {
-    for (auto selected : m_container->selection()) {
+    for (auto selected : NauUsdSelectionUtils::selectedPrims(*m_container)) {
         const auto currentTransform = NauUsdPrimUtils::localPrimTransform(selected);
         const auto originalTransform = m_originalSelectedObjectsTransform[selected.GetPrimPath().GetString()];
         
@@ -135,7 +136,7 @@ void NauTransformTool::onSelectionChanged(const NauUsdPrimsSelection& selection)
 
 // ** NauTranslateTool
 
-NauTranslateTool::NauTranslateTool(NauUsdSelectionContainerPtr container)
+NauTranslateTool::NauTranslateTool(NauDocumentSelectionContainerPtr container)
     : NauTransformTool(std::make_unique<NauTranslateGizmo>(), container)
 {
 }
@@ -156,7 +157,7 @@ nau::math::mat4 NauTranslateTool::transform(const nau::math::mat4& transform, co
 
 // ** NauRotateTool
 
-NauRotateTool::NauRotateTool(NauUsdSelectionContainerPtr container)
+NauRotateTool::NauRotateTool(NauDocumentSelectionContainerPtr container)
     : NauTransformTool(std::make_unique<NauRotateGizmo>(), container)
 {
 }
@@ -201,7 +202,7 @@ nau::math::mat4 NauRotateTool::transform(const nau::math::mat4& transform, const
 
 // ** NauScaleTool
 
-NauScaleTool::NauScaleTool(NauUsdSelectionContainerPtr container)
+NauScaleTool::NauScaleTool(NauDocumentSelectionContainerPtr container)
     : NauTransformTool(std::make_unique<NauScaleGizmo>(), container)
 {
 }

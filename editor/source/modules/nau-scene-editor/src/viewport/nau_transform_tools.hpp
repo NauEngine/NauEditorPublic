@@ -6,7 +6,8 @@
 #pragma once
 
 #include "nau/gizmo/nau_gizmo.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_document_selection_container.hpp"
+#include "nau/selection/nau_usd_normalized_container.hpp"
 
 #include <eastl/vector.h>
 #include <memory>
@@ -24,7 +25,7 @@ class QMouseEvent;
 class NauTransformTool
 {
 public:
-    NauTransformTool(std::unique_ptr<NauGizmoAbstract>&& gizmo, NauUsdSelectionContainerPtr container);
+    NauTransformTool(std::unique_ptr<NauGizmoAbstract>&& gizmo, NauDocumentSelectionContainerPtr container);
     virtual ~NauTransformTool();
     
     void handleMouseInput(QMouseEvent* mouseEvent, float dpi);
@@ -56,7 +57,7 @@ protected:
     std::unique_ptr<NauGizmoAbstract> m_gizmo;
     std::unordered_map<std::string, pxr::GfMatrix4d> m_originalSelectedObjectsTransform;
 
-    NauUsdSelectionContainerPtr m_container;
+    NauDocumentSelectionContainerPtr m_container;
 
 private:
     NauCallbackId m_startedUsingCallbackId;
@@ -73,7 +74,7 @@ private:
 class NauTranslateTool : public NauTransformTool
 {
 public:
-    NauTranslateTool(NauUsdSelectionContainerPtr container);
+    NauTranslateTool(NauDocumentSelectionContainerPtr container);
 protected:
     virtual nau::math::mat4 transform(const nau::math::mat4& transform, const nau::math::vec3& delta) const override;
 };
@@ -86,7 +87,7 @@ protected:
 class NauRotateTool : public NauTransformTool
 {
 public:
-    NauRotateTool(NauUsdSelectionContainerPtr container);
+    NauRotateTool(NauDocumentSelectionContainerPtr container);
 
 protected:
     virtual nau::math::mat4 transform(const nau::math::mat4& transform, const nau::math::vec3& delta) const override;
@@ -100,7 +101,7 @@ protected:
 class NauScaleTool : public NauTransformTool
 {
 public:
-    NauScaleTool(NauUsdSelectionContainerPtr container);
+    NauScaleTool(NauDocumentSelectionContainerPtr container);
 
 protected:
     virtual nau::math::mat4 transform(const nau::math::mat4& transform, const nau::math::vec3& delta) const override;

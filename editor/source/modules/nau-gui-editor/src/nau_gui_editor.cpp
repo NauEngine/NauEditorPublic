@@ -3,6 +3,8 @@
 
 #include "nau_gui_editor.hpp"
 #include "nau/utils/nau_usd_editor_utils.hpp"
+#include "nau/document-usd/nau_usd_document.hpp"
+#include "nau/document-usd/nau_usd_selection_utils.hpp"
 #include "nau/prim-factory/nau_usd_prim_creator.hpp"
 #include "nau_log.hpp"
 #include "nau/scene/scene_manager.h"
@@ -81,11 +83,13 @@ void NauGuiEditor::terminate()
 
     if (m_selectionContainer) {
         m_selectionContainer->clear(false);
+        m_selectionContainer->setDocument(nullptr);
     }
 
     if (m_sceneUndoRedoSystem) {
-        m_sceneUndoRedoSystem->unbindCurrentScene();
+        m_sceneUndoRedoSystem->unbindCurrentDocument();
     }
+    m_document.reset();
 
     if (m_uiTranslator) {
         m_uiTranslator.reset();
@@ -284,7 +288,7 @@ void NauGuiEditor::initSceneManager()
 
 void NauGuiEditor::initSelectionContainer()
 {
-    m_selectionContainer = std::make_shared<NauUsdSelectionContainer>();
+    m_selectionContainer = std::make_shared<NauDocumentSelectionContainer>();
 }
 
 void NauGuiEditor::initSceneUndoRedo()
@@ -324,14 +328,14 @@ void NauGuiEditor::initInspectorClient()
         saveAsset();
     });
 
-    m_selectionContainer->selectionChangedDelegate.addCallback([this](const NauUsdPrimsSelection& selection) {
+    m_selectionContainer->selectionChangedDelegate.addCallback([this](const NauDocumentSelection& selection) {
         if (selection.empty()) {
             m_inspectorClient->clear();
             return;
         }
 
         const bool hideAddButton = true;
-        m_inspectorClient->buildFromPrim(selection.back(), hideAddButton);
+        m_inspectorClient->buildFromPrim(NauUsdSelectionUtils::selectedPrims(*m_selectionContainer).back(), hideAddButton);
     });
 }
 
@@ -348,7 +352,7 @@ void NauGuiEditor::initOutlinerClient()
 
     // Subscribe usd scene to usd outliner client
     m_outlinerClient->connect(m_outlinerClient.get(), &NauGuiOutlinerClient::eventPrimDeleteRequested, [this]() {
-        const NauUsdNormalizedContainer normalizedContainer(m_selectionContainer->selection());
+        const NauUsdNormalizedContainer normalizedContainer(NauUsdSelectionUtils::selectedPrims(*m_selectionContainer));
         m_sceneUndoRedoSystem->groupBegin(normalizedContainer.count());
         removePrims(normalizedContainer.data());
     });
@@ -361,17 +365,17 @@ void NauGuiEditor::initOutlinerClient()
 
     m_outlinerClient->connect(m_outlinerClient.get(), &NauGuiOutlinerClient::eventPrimCreateRequested, [this](const std::string& typeName) {
         const bool isComponent = false;
-        createPrim(pxr::SdfPath(m_selectionContainer->lastSelectedPath()), pxr::TfToken(typeName), pxr::TfToken(typeName), isComponent);
+        createPrim(NauUsdSelectionUtils::lastSelectedPath(*m_selectionContainer), pxr::TfToken(typeName), pxr::TfToken(typeName), isComponent);
     });
 
     m_outlinerClient->connect(m_outlinerClient.get(), &NauGuiOutlinerClient::eventPrimsPasteRequested, [this](const std::vector<PXR_NS::UsdPrim>& primsToPaste) {
         const NauUsdNormalizedContainer normalizedContainer(primsToPaste);
         m_sceneUndoRedoSystem->groupBegin(normalizedContainer.count());
-        addPrimsFromOther(normalizedContainer.data(), PXR_NS::SdfPath(m_selectionContainer->lastSelectedPath()));
+        addPrimsFromOther(normalizedContainer.data(), NauUsdSelectionUtils::lastSelectedPath(*m_selectionContainer));
     });
 
     m_outlinerClient->connect(m_outlinerClient.get(), &NauGuiOutlinerClient::eventPrimsDuplicateRequested, [this]() {
-        const NauUsdNormalizedContainer normalizedContainer(m_selectionContainer->selection());
+        const NauUsdNormalizedContainer normalizedContainer(NauUsdSelectionUtils::selectedPrims(*m_selectionContainer));
         m_sceneUndoRedoSystem->groupBegin(normalizedContainer.count());
         addPrimsFromOther(normalizedContainer.data());
     });
@@ -397,14 +401,12 @@ void NauGuiEditor::initOutlinerClient()
         for (const auto& item : selected) {
             selectedPaths.push_back(usdOutlinerClient->pathFromModelIndex(item));
         }
-        
-        // TODO: Try to do it without cast
-        auto usdSceneManager = dynamic_cast<NauUsdSceneManager*>(this->sceneManager().get());
-        m_selectionContainer->updateFromPaths(usdSceneManager->currentScene(), selectedPaths);
+
+        NauUsdSelectionUtils::updateFromPaths(*m_selectionContainer, selectedPaths);
     });
 
     // Selection from usd scene
-    m_selectionContainer->selectionChangedDelegate.addCallback([this](const NauUsdPrimsSelection& selection) {
+    m_selectionContainer->selectionChangedDelegate.addCallback([this](const NauDocumentSelection& selection) {
         NauWorldOutlinerWidget* outlineWidget = m_outlinerClient->outlinerWidget();
         QSignalBlocker blocker(outlineWidget->outlinerTab());
         outlineWidget->outlinerTab().clearSelection();
@@ -413,7 +415,7 @@ void NauGuiEditor::initOutlinerClient()
             return;
         }
 
-        for (const pxr::UsdPrim& selectedPrim : selection) {
+        for (const pxr::UsdPrim& selectedPrim : NauUsdSelectionUtils::selectedPrims(*m_selectionContainer)) {
             QTreeWidgetItem* item = m_outlinerClient->itemFromPath(selectedPrim.GetPath().GetString());
             if (item) {
                 item->setSelected(true);
@@ -470,7 +472,9 @@ void NauGuiEditor::onSceneLoaded(pxr::UsdStageRefPtr scene)
 
     m_selectionContainer->clear(false);
 
-    m_sceneUndoRedoSystem->bindCurrentScene(scene);
+    m_document = NauUsdDocument::fromStage(scene);
+    m_sceneUndoRedoSystem->bindCurrentDocument(m_document);
+    m_selectionContainer->setDocument(m_document);
 
     m_outlinerClient->updateItemsFromScene(scene);
 
@@ -499,7 +503,9 @@ void NauGuiEditor::onSceneUnloaded()
     m_scene.Reset();
 
     m_selectionContainer->clear(false);
-    m_sceneUndoRedoSystem->unbindCurrentScene();
+    m_selectionContainer->setDocument(nullptr);
+    m_sceneUndoRedoSystem->unbindCurrentDocument();
+    m_document.reset();
     m_uiTranslator.reset();
     m_primChangeListener.reset();
 

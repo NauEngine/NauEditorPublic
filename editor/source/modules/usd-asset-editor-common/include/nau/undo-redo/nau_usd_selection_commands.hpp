@@ -7,21 +7,19 @@
 
 #include "nau/nau_usd_asset_editor_common_config.hpp"
 #include "nau_document_commands.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_document_selection_container.hpp"
 
 
 // ** NauCommandSelectionChanged
-
-// Moves to node ids with the selection container (T1.5); until then it needs a USD document.
 
 class NAU_USD_ASSET_EDITOR_COMMON_API NauCommandSelectionChanged : public NauAbstractDocumentCommand
 {
 public:
     NauCommandSelectionChanged(
         NauDocumentPtr document,
-        const NauUsdSelectionContainerPtr selectionContainer,
-        const NauUsdPrimsSelection& oldSelection,
-        const NauUsdPrimsSelection& newSelection
+        const NauDocumentSelectionContainerPtr selectionContainer,
+        const NauDocumentSelection& oldSelection,
+        const NauDocumentSelection& newSelection
     );
 
     void execute() override;
@@ -29,13 +27,9 @@ public:
     NauCommandDescriptor description() const override;
 
 private:
-    std::vector<std::string> collectPaths(const NauUsdPrimsSelection& selection);
-    pxr::UsdStageRefPtr stage() const;
-
-private:
     // TODO: Usd weak ptr
-    NauUsdSelectionContainerPtr m_selectionContainer;
+    NauDocumentSelectionContainerPtr m_selectionContainer;
 
-    const NauUsdPrimsSelection m_oldSelection;
-    const NauUsdPrimsSelection m_newSelection;
+    const NauDocumentSelection m_oldSelection;
+    const NauDocumentSelection m_newSelection;
 };

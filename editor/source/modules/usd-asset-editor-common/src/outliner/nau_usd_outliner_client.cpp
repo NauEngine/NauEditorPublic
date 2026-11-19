@@ -9,6 +9,7 @@
 #include "themes/nau_theme.hpp"
 
 #include "nau/utils/nau_usd_editor_utils.hpp"
+#include "nau/document-usd/nau_usd_selection_utils.hpp"
 
 #include "pxr/usd/usd/primRange.h"
 #include "usd_proxy/usd_prim_proxy.h"
@@ -17,7 +18,7 @@
 //TODO: Refine the api architecture of client-widget interaction in the future
 // ** NauUsdOutlinerClient
 
-NauUsdOutlinerClient::NauUsdOutlinerClient(NauWorldOutlinerWidget* outlinerWidget, NauWorldOutlineTableWidget& outlinerTab, const NauUsdSelectionContainerPtr& selectionContainer)
+NauUsdOutlinerClient::NauUsdOutlinerClient(NauWorldOutlinerWidget* outlinerWidget, NauWorldOutlineTableWidget& outlinerTab, const NauDocumentSelectionContainerPtr& selectionContainer)
     : m_outlinerWidget(outlinerWidget)
     , m_selectionContainer(selectionContainer)
     , m_outlinerTab(outlinerTab)
@@ -76,7 +77,7 @@ void NauUsdOutlinerClient::copyItems()
 {
     m_bufferItems.clear();
 
-    m_bufferItems = m_selectionContainer->selection();
+    m_bufferItems = NauUsdSelectionUtils::selectedPrims(*m_selectionContainer);
 }
 
 void NauUsdOutlinerClient::pasteItems()

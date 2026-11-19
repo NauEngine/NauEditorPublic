@@ -7,6 +7,7 @@
 #include "nau/utils/nau_usd_editor_utils.hpp"
 #include "nau/nau_editor_plugin_manager.hpp"
 #include "nau/nau_usd_scene_editor.hpp"
+#include "nau/document-usd/nau_usd_selection_utils.hpp"
 #include "nau/asset_tools/db_manager.h"
 
 #include "nau/NauAnimationClipAsset/nauAnimationClip.h"
@@ -104,9 +105,10 @@ void NauAnimationClipEditor::initialize(NauEditorInterface* mainEditor)
 
     m_usdSceneEditor = &Nau::EditorServiceProvider().get<NauUsdSceneEditorInterface>();
     auto&& selectionContainer = m_usdSceneEditor->selectionContainer();
-    selectionContainer->selectionChangedDelegate.addCallback([this](const NauUsdPrimsSelection& selection) {
+    selectionContainer->selectionChangedDelegate.addCallback([this, container = selectionContainer.get()](const NauDocumentSelection&) {
         m_creationComponentTimer->stop();
         pxr::UsdPrim selectedPrim;
+        const NauUsdPrimsSelection selection = NauUsdSelectionUtils::selectedPrims(*container);
         if (selection.size() == 1ull) {
             const auto& prim = selection.front();
             if (!NauUsdPrimUtils::isPrimComponent(prim)) {
