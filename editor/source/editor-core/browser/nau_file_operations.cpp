@@ -12,12 +12,12 @@
 #include <QMimeData>
 #include <QUrl>
 #include <QDirIterator>
+#include <QSaveFile>
 
 #include <algorithm>
 #include <vector>
 
 #include <utility>
-
 
 // ** NauFileTransaction
 // Remembers done steps to undo them in reverse order if a next one fails.
@@ -236,6 +236,68 @@ bool NauFileOperations::duplicate(const QModelIndexList& indexes)
         } else {
             NED_TRACE("Duplicated {}", srcPath.toUtf8().constData());
         }
+    }
+
+    return result;
+}
+
+bool NauFileOperations::renameAsset(const QString& path, const QString& newName)
+{
+    static const auto assetMetaFileExtension = QStringLiteral(".nausd");
+
+    if (!isAssetMetaFile(newName) || QDir::toNativeSeparators(newName).contains(QDir::separator())) {
+        NED_WARNING("Unable to rename {} to {}: asset name must be a file name with {} extension",
+            path.toUtf8().constData(), newName.toUtf8().constData(), assetMetaFileExtension.toUtf8().constData());
+        return false;
+    }
+
+    const QString newPath = QFileInfo{path}.absoluteDir().absoluteFilePath(newName);
+    NauFileTransaction transaction;
+
+    const QString sourcePath = assetSourcePath(path);
+    if (sourcePath.isEmpty()) {
+        return transaction.moveFile(path, newPath);
+    }
+
+    if (!assetsSharingSource(path).isEmpty()) {
+        NED_WARNING("Unable to rename {}: its source is shared with other assets", path.toUtf8().constData());
+        return false;
+    }
+
+    const QFileInfo sourceInfo{sourcePath};
+    const QString newSourceName = newName.chopped(assetMetaFileExtension.size());
+
+    if (QFileInfo{newSourceName}.suffix().compare(sourceInfo.suffix(), Qt::CaseInsensitive) != 0) {
+        NED_WARNING("Unable to rename {} to {}: extension of the source file {} must stay the same",
+            path.toUtf8().constData(), newName.toUtf8().constData(), sourceInfo.fileName().toUtf8().constData());
+        return false;
+    }
+
+    if (!m_assetMetaOperations.setSource) return false;
+    QByteArray originalMeta;
+    {
+        QFile meta(path);
+        if (!meta.open(QIODevice::ReadOnly)) return false;
+        originalMeta = meta.readAll();
+        if (meta.error() != QFileDevice::NoError) return false;
+    }
+
+    if (!transaction.moveFile(sourcePath, sourceInfo.absoluteDir().absoluteFilePath(newSourceName))
+        || !transaction.moveFile(path, newPath)) {
+        transaction.rollback();
+        return false;
+    }
+
+    const bool result = m_assetMetaOperations.setSource(newPath, newSourceName);
+
+    if (!result) {
+        // A processor may fail after writing some of the meta file.
+        QSaveFile meta(newPath);
+        if (!meta.open(QIODevice::WriteOnly)
+            || meta.write(originalMeta) != originalMeta.size() || !meta.commit()) {
+            NED_ERROR("Failed to restore meta file {}", newPath.toUtf8().constData());
+        }
+        transaction.rollback();
     }
 
     return result;

@@ -3,6 +3,7 @@
 
 #include "nau_project_browser_proxy_models.hpp"
 #include "nau_assert.hpp"
+#include "nau_file_operations.hpp"
 #include "nau_log.hpp"
 #include "nau_plus_enum.hpp"
 #include "nau_project_browser_drag_context.hpp"
@@ -126,13 +127,33 @@ Qt::ItemFlags NauProjectFileSystemProxyModel::flags(const QModelIndex& index) co
 bool NauProjectFileSystemProxyModel::setData(const QModelIndex& index, const QVariant& value, int role)
 {
     if (index.isValid() && (index.column() == 0) && (role == Qt::EditRole) && flags(index).testFlag(Qt::ItemIsEditable)) {
-        if (!QFileInfo{index.data(NauProjectBrowserFileSystemModel::FilePathRole).toString()}.isDir()) {
-            // Renaming a file doesn't lead to QTBUG-33720. So we can forward to the default implementation.
-            return QSortFilterProxyModel::setData(index, value, role);
-        }
+        const QString path = index.data(NauProjectBrowserFileSystemModel::FilePathRole).toString();
+        const QFileInfo fileInfo{path};
 
         const QString newName = value.toString();
         const QString oldName = index.data().toString();
+
+        if (!fileInfo.isDir()) {
+            // Importer looks for a meta file by the name of its source, so an asset is renamed as a whole.
+            // Undeletable assets (e.g. scenes) are referred by the project by name, so they are left as is.
+            const bool isAsset = fileInfo.suffix().compare(QStringLiteral("nausd"), Qt::CaseInsensitive) == 0;
+            if (!isAsset || flags(index).testFlag(Qt::ItemFlag(ItemIsUndeletable))) {
+                // Renaming a file doesn't lead to QTBUG-33720. So we can forward to the default implementation.
+                return QSortFilterProxyModel::setData(index, value, role);
+            }
+
+            if (newName == fileInfo.fileName()) {
+                return true;
+            }
+
+            if (!NauFileOperations::renameAsset(path, newName)) {
+                return false;
+            }
+
+            emit dataChanged(index, index);
+            emit fileRenamed(NauDir(fileInfo.absolutePath()), fileInfo.fileName(), newName);
+            return true;
+        }
 
         if (newName == oldName) {
             NED_DEBUG("Old and new name is the same. Renaming is rejected");

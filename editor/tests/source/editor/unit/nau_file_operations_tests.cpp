@@ -53,6 +53,10 @@ namespace
                         : QFileInfo(QFileInfo{metaFilePath}.absoluteDir(), sourceName).absoluteFilePath();
                 },
                 [this](const QString& metaFilePath, const QString& sourceFileName) {
+                    if (failAfterMetaFileChange) {
+                        createMetaFile(metaFilePath, "partially changed meta");
+                        return false;
+                    }
                     if (failOnMetaFileChange) return false;
 
                     QList<QByteArray> lines = readFile(metaFilePath).split('\n');
@@ -74,6 +78,7 @@ namespace
 
         QTemporaryDir tempDir;
         bool failOnMetaFileChange = false;
+        bool failAfterMetaFileChange = false;
     };
 }
 
@@ -663,4 +668,114 @@ TEST_F(NauFileOperationsAssetTests, copyPathsDeclinesMissingSource)
     EXPECT_FALSE(NauFileOperations::copyPaths({meta}, destination));
     EXPECT_TRUE(QDir(destination).isEmpty());
     EXPECT_EQ(readFile(meta), QByteArray("texture.png\nold uid"));
+}
+
+TEST_F(NauFileOperationsAssetTests, renameAssetRenamesSourceAndKeepsUid)
+{
+    // Arrange
+    ASSERT_TRUE(createFile(tempDir.filePath("texture.png")));
+    ASSERT_TRUE(createMetaFile(tempDir.filePath("texture.png.nausd"), "texture.png\nold uid"));
+
+    // Act
+    const bool result = NauFileOperations::renameAsset(tempDir.filePath("texture.png.nausd"), "renamed.png.nausd");
+
+    // Assert
+    EXPECT_TRUE(result);
+    EXPECT_TRUE(QFileInfo::exists(tempDir.filePath("renamed.png")));
+    EXPECT_EQ(readFile(tempDir.filePath("renamed.png.nausd")), QByteArray("renamed.png\nold uid"));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("texture.png")));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("texture.png.nausd")));
+}
+
+TEST_F(NauFileOperationsAssetTests, renameAssetWithoutSource)
+{
+    // Arrange
+    ASSERT_TRUE(createMetaFile(tempDir.filePath("material.nausd"), "\nold uid"));
+
+    // Act
+    const bool result = NauFileOperations::renameAsset(tempDir.filePath("material.nausd"), "renamed.nausd");
+
+    // Assert
+    EXPECT_TRUE(result);
+    EXPECT_EQ(readFile(tempDir.filePath("renamed.nausd")), QByteArray("\nold uid"));
+}
+
+TEST_F(NauFileOperationsAssetTests, renameAssetDeclinesWrongExtensions)
+{
+    // Arrange
+    const QString metaFilePath = tempDir.filePath("texture.png.nausd");
+    ASSERT_TRUE(createFile(tempDir.filePath("texture.png")));
+    ASSERT_TRUE(createMetaFile(metaFilePath, "texture.png\nold uid"));
+
+    // Act
+    const bool withoutMetaExtension = NauFileOperations::renameAsset(metaFilePath, "renamed.png");
+    const bool withOtherSourceExtension = NauFileOperations::renameAsset(metaFilePath, "renamed.jpg.nausd");
+
+    // Assert
+    EXPECT_FALSE(withoutMetaExtension);
+    EXPECT_FALSE(withOtherSourceExtension);
+    EXPECT_TRUE(QFileInfo::exists(tempDir.filePath("texture.png")));
+    EXPECT_TRUE(QFileInfo::exists(metaFilePath));
+}
+
+TEST_F(NauFileOperationsAssetTests, renameAssetDeclinesSharedSource)
+{
+    // Arrange
+    ASSERT_TRUE(createFile(tempDir.filePath("texture.png")));
+    ASSERT_TRUE(createMetaFile(tempDir.filePath("texture.png.nausd"), "texture.png\nold uid"));
+    ASSERT_TRUE(createMetaFile(tempDir.filePath("copy.png.nausd"), "texture.png\nold uid"));
+
+    // Act
+    const bool result = NauFileOperations::renameAsset(tempDir.filePath("copy.png.nausd"), "renamed.png.nausd");
+
+    // Assert
+    EXPECT_FALSE(result);
+    EXPECT_TRUE(QFileInfo::exists(tempDir.filePath("texture.png")));
+    EXPECT_EQ(readFile(tempDir.filePath("texture.png.nausd")), QByteArray("texture.png\nold uid"));
+    EXPECT_EQ(readFile(tempDir.filePath("copy.png.nausd")), QByteArray("texture.png\nold uid"));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("renamed.png.nausd")));
+}
+
+TEST_F(NauFileOperationsAssetTests, renameAssetRestoresNamesOnFailure)
+{
+    // Arrange
+    ASSERT_TRUE(createFile(tempDir.filePath("texture.png")));
+    ASSERT_TRUE(createMetaFile(tempDir.filePath("texture.png.nausd"), "texture.png\nold uid"));
+    failOnMetaFileChange = true;
+
+    // Act
+    const bool result = NauFileOperations::renameAsset(tempDir.filePath("texture.png.nausd"), "renamed.png.nausd");
+
+    // Assert
+    EXPECT_FALSE(result);
+    EXPECT_TRUE(QFileInfo::exists(tempDir.filePath("texture.png")));
+    EXPECT_EQ(readFile(tempDir.filePath("texture.png.nausd")), QByteArray("texture.png\nold uid"));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("renamed.png")));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("renamed.png.nausd")));
+}
+
+TEST_F(NauFileOperationsAssetTests, renameAssetRestoresMetaContentAfterPartialWrite)
+{
+    ASSERT_TRUE(createFile(tempDir.filePath("texture.png")));
+    const QString meta = tempDir.filePath("texture.png.nausd");
+    const QByteArray original("texture.png\nold uid");
+    ASSERT_TRUE(createMetaFile(meta, original));
+    failAfterMetaFileChange = true;
+
+    EXPECT_FALSE(NauFileOperations::renameAsset(meta, "renamed.png.nausd"));
+    EXPECT_EQ(readFile(meta), original);
+    EXPECT_EQ(readFile(tempDir.filePath("texture.png")), QByteArray("nau"));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("renamed.png")));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("renamed.png.nausd")));
+}
+
+TEST_F(NauFileOperationsAssetTests, missingSourceIsNotTreatedAsMetaOnly)
+{
+    const QString meta = tempDir.filePath("texture.png.nausd");
+    ASSERT_TRUE(createMetaFile(meta, "texture.png\nold uid"));
+
+    EXPECT_EQ(NauFileOperations::assetSourcePath(meta), tempDir.filePath("texture.png"));
+    EXPECT_FALSE(NauFileOperations::renameAsset(meta, "renamed.png.nausd"));
+    EXPECT_EQ(readFile(meta), QByteArray("texture.png\nold uid"));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("renamed.png.nausd")));
 }

@@ -35,6 +35,7 @@ public:
 
     static void copyToClipboard(const QModelIndexList& indexes);
     static void cutToClipboard(const QModelIndexList& indexes);
+
     // Keeps the clipboard unchanged on failure.
     static bool pasteFromClipboard(const QModelIndex& parent);
 
@@ -53,8 +54,12 @@ public:
     // Finds other meta files referencing the same source, excluding ignored paths.
     static QStringList assetsSharingSource(const QString& path, const QStringList& ignored = {});
 
-    // Copies assets with their sources and new UIDs; removes created items on failure.
+    // Copies assets with their sources and new UIDs; attempts cleanup on failure.
     static bool copyPaths(const QStringList& srcPaths, const QString& dstDir);
+
+    // Renames source and meta, preserving UIDs and extensions; rejects shared sources.
+    // Attempts to restore content and names on failure.
+    static bool renameAsset(const QString& path, const QString& newName);
 
     // Returns false if any selected item could not be duplicated.
     static bool duplicate(const QModelIndexList& indexes);
