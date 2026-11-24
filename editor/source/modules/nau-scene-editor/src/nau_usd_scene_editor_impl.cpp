@@ -5,7 +5,6 @@
 #include "nau/utils/nau_usd_editor_utils.hpp"
 #include "nau/document-usd/nau_usd_document.hpp"
 #include "nau/undo-redo/nau_document_commands.hpp"
-#include "nau/document-usd/nau_usd_selection_utils.hpp"
 
 #include "nau/service/service_provider.h"
 #include "nau/scene/components/component.h"
@@ -154,6 +153,7 @@ void NauUsdSceneEditor::terminate()
     m_uiTranslator.reset();
     m_outlinerClient->setDocument(nullptr);
     m_inspectorClient->setDocument(nullptr);
+    m_sceneSynchronizer->setDocument(nullptr);
 }
 
 bool NauUsdSceneEditor::openAsset(const std::string& assetPath)
@@ -325,19 +325,19 @@ void NauUsdSceneEditor::selectObject(QMouseEvent* event, float dpi)
         objectUid = component->getParentObject().getUid();
     }
 
-    pxr::SdfPath primPath = m_sceneSynchronizer->primFromSceneObject(objectUid);
-    if (primPath.IsEmpty()) {
+    NauDocumentNodeId nodeId = m_sceneSynchronizer->nodeFromSceneObject(objectUid);
+    if (!nodeId) {
         NED_CRITICAL("Selection failed. Object exist in engine scene and unsyncronized with editor scene!");
         m_selectionContainer->clear();
         return;
-    } else if (primPath == NauUsdSelectionUtils::lastSelectedPath(*m_selectionContainer)) return;
+    } else if (nodeId == m_selectionContainer->lastSelected()) return;
 
     if (!isMultiplySelection) {
         const bool notify = false;
         m_selectionContainer->clear(notify);
     }
 
-    NauUsdSelectionUtils::addFromPath(*m_selectionContainer, primPath);
+    m_selectionContainer->add(nodeId);
 }
 
 void NauUsdSceneEditor::initOutlinerClient()
@@ -352,7 +352,16 @@ void NauUsdSceneEditor::initOutlinerClient()
 
     // Subscribe usd scene to usd outliner client
     m_outlinerClient->connect(m_outlinerClient.get(), &NauUsdOutlinerClient::eventPrimDeleteRequested, [this]() {
-        const NauUsdNormalizedContainer normalizedContainer(NauUsdSelectionUtils::selectedPrims(*m_selectionContainer));
+        std::vector<pxr::UsdPrim> prims;
+        if (m_document) {
+            if (auto usdDoc = dynamic_cast<const NauUsdDocument*>(m_document.get())) {
+                for (auto id : m_selectionContainer->selection()) {
+                    auto p = usdDoc->stage()->GetPrimAtPath(usdDoc->pathFromNode(id));
+                    if (p.IsValid()) prims.push_back(p);
+                }
+            }
+        }
+        const NauUsdNormalizedContainer normalizedContainer(prims);
         m_sceneUndoRedoSystem->groupBegin(normalizedContainer.count());
         removePrims(normalizedContainer.data());
     });
@@ -364,7 +373,15 @@ void NauUsdSceneEditor::initOutlinerClient()
     m_outlinerClient->connect(m_outlinerClient.get(), &NauUsdOutlinerClient::eventPrimCreateRequested, [this](const std::string& typeName) {
         const bool isComponent = false;
         std::string uniquePath = "";
-        createPrim(NauUsdSelectionUtils::lastSelectedPath(*m_selectionContainer), pxr::TfToken(typeName), pxr::TfToken(typeName), isComponent, uniquePath);
+        pxr::SdfPath parentPath = pxr::SdfPath::EmptyPath();
+        if (m_document) {
+            if (auto lastId = m_selectionContainer->lastSelected()) {
+                if (auto usdDoc = dynamic_cast<const NauUsdDocument*>(m_document.get())) {
+                    parentPath = usdDoc->pathFromNode(lastId);
+                }
+            }
+        }
+        createPrim(parentPath, pxr::TfToken(typeName), pxr::TfToken(typeName), isComponent, uniquePath);
         m_sceneSynchronizer->addBillboard(pxr::SdfPath(uniquePath), typeName);
     });
 
@@ -375,11 +392,28 @@ void NauUsdSceneEditor::initOutlinerClient()
     m_outlinerClient->connect(m_outlinerClient.get(), &NauUsdOutlinerClient::eventPrimsPasteRequested, [this](const std::vector<PXR_NS::UsdPrim>& primsToPaste) {
         const NauUsdNormalizedContainer normalizedContainer(primsToPaste);
         m_sceneUndoRedoSystem->groupBegin(normalizedContainer.count());
-        addPrimsFromOther(normalizedContainer.data(), NauUsdSelectionUtils::lastSelectedPath(*m_selectionContainer));
+        pxr::SdfPath parentPath = pxr::SdfPath::EmptyPath();
+        if (m_document) {
+            if (auto lastId = m_selectionContainer->lastSelected()) {
+                if (auto usdDoc = dynamic_cast<const NauUsdDocument*>(m_document.get())) {
+                    parentPath = usdDoc->pathFromNode(lastId);
+                }
+            }
+        }
+        addPrimsFromOther(normalizedContainer.data(), parentPath);
     });
 
     m_outlinerClient->connect(m_outlinerClient.get(), &NauUsdOutlinerClient::eventPrimsDuplicateRequested, [this]() {
-        const NauUsdNormalizedContainer normalizedContainer(NauUsdSelectionUtils::selectedPrims(*m_selectionContainer));
+        std::vector<pxr::UsdPrim> prims;
+        if (m_document) {
+            if (auto usdDoc = dynamic_cast<const NauUsdDocument*>(m_document.get())) {
+                for (auto id : m_selectionContainer->selection()) {
+                    auto p = usdDoc->stage()->GetPrimAtPath(usdDoc->pathFromNode(id));
+                    if (p.IsValid()) prims.push_back(p);
+                }
+            }
+        }
+        const NauUsdNormalizedContainer normalizedContainer(prims);
         m_sceneUndoRedoSystem->groupBegin(normalizedContainer.count());
         addPrimsFromOther(normalizedContainer.data());
     });
@@ -435,8 +469,8 @@ void NauUsdSceneEditor::initOutlinerClient()
         }
     });
 
-    m_selectionContainer->selectionChangedDelegate.addCallback([this](const NauDocumentSelection&) {
-        nau::getServiceProvider().get<NauOutlineManager>().setHighlightObjects(NauUsdSelectionUtils::selectedPrims(*m_selectionContainer));
+    m_selectionContainer->selectionChangedDelegate.addCallback([this](const NauDocumentSelection& selection) {
+        nau::getServiceProvider().get<NauOutlineManager>().setHighlightObjects(selection);
     });
 
     // Sunscribe client to outliner tab
@@ -489,8 +523,8 @@ void NauUsdSceneEditor::initViewportWidget()
     viewportContainer->setViewport(m_viewport, mainWindow.shortcutHub(), m_toolbar);
 
     viewportContainer->connect(viewportContainer, &NauViewportContainerWidget::eventFocusRequested, [this]() {
-        if (auto&& path = NauUsdSelectionUtils::lastSelectedPath(*m_selectionContainer); !path.IsEmpty()) {
-            m_sceneSynchronizer->focusOnObject(path);
+        if (auto id = m_selectionContainer->lastSelected(); id) {
+            m_sceneSynchronizer->focusOnObject(id);
         }
     });
 
@@ -534,14 +568,11 @@ void NauUsdSceneEditor::initViewportTools()
     m_viewport->changeViewportController(viewportController);
 
     NauTransformTool::StopUsingDelegate.deleteCallback(m_transformToolCallbackId);
-    m_transformToolCallbackId = NauTransformTool::StopUsingDelegate.addCallback([this](const pxr::SdfPath& primPath, const pxr::GfMatrix4d& originalTransform, const pxr::GfMatrix4d& newTransform) {
-        NauUITranslatorNotificationBlock block(m_uiTranslator.get());
-        const pxr::TfToken transformToken("xformOp:transform");
-        
-        const pxr::VtValue originalTransformValue(originalTransform);
-        const pxr::VtValue newTransformValue(newTransform);
-
-        m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty, false>(primPath, transformToken, originalTransformValue, newTransformValue);
+    m_transformToolCallbackId = NauTransformTool::StopUsingDelegate.addCallback([this](const NauDocumentNodeId& id, const NauDocumentMat4& originalTransform, const NauDocumentMat4& newTransform) {
+        if (m_document) {
+            NauDocumentChangeBlock block(*m_document);
+            m_sceneUndoRedoSystem->addCommand<NauCommandChangeNodeProperty, false>(id, std::string(NauDocumentPropertyKeys::transform), NauDocumentValue(originalTransform), NauDocumentValue(newTransform));
+        }
     });
 }
 
@@ -556,6 +587,7 @@ void NauUsdSceneEditor::onSceneLoaded(pxr::UsdStageRefPtr scene, NauUsdSceneSync
     m_selectionContainer->setDocument(m_document);
     m_outlinerClient->setDocument(m_document);
     m_inspectorClient->setDocument(m_document);
+    m_sceneSynchronizer->setDocument(m_document);
 
     m_uiTranslator = std::make_unique<NauUsdSceneUITranslator>(scene);
 
@@ -578,6 +610,7 @@ void NauUsdSceneEditor::onSceneUnloaded()
     m_uiTranslator.reset();
     m_outlinerClient->setDocument(nullptr);
     m_inspectorClient->setDocument(nullptr);
+    m_sceneSynchronizer->setDocument(nullptr);
 
     if (m_sceneSyncMode == NauUsdSceneSynchronizer::SyncMode::FromEditor) {
         m_sceneSynchronizer->startSyncFromEditorScene(nullptr);

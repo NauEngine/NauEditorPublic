@@ -6,6 +6,7 @@
 #pragma once
 
 #include "nau/nau_usd_asset_editor_common_config.hpp"
+#include "nau/document/nau_document_value.hpp"
 
 #include "pxr/usd/usd/stage.h"
 #include "pxr/usd/usdGeom/xformable.h"
@@ -96,6 +97,9 @@ public:
 
     static pxr::GfMatrix4d nauMatrixToGfMatrix(const nau::math::mat4& matrix);
     static nau::math::mat4 gfMatrixToNauMatrix(const pxr::GfMatrix4d& matrix);
+
+    static nau::math::mat4 docMatrixToNauMatrix(const NauDocumentMat4& matrix);
+    static NauDocumentMat4 nauMatrixToDocMatrix(const nau::math::mat4& matrix);
 
     static QMatrix3x3 gfMatrixToTrsComposition(const pxr::GfMatrix4d& matrix);
     static pxr::GfMatrix4d trsCompositionToGfMatrix(QMatrix3x3 composition); 

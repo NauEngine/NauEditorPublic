@@ -118,6 +118,11 @@ void NauUsdUIAssetEditorSynchronizer::focusOnObject(const pxr::SdfPath& primPath
     // TODO: Implement
 }
 
+void NauUsdUIAssetEditorSynchronizer::focusOnObject(NauDocumentNodeId id)
+{
+    // TODO: Implement
+}
+
 void NauUsdUIAssetEditorSynchronizer::startSelectionSync()
 {
     // TODO: Implement

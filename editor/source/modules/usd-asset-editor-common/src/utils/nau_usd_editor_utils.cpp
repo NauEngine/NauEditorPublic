@@ -280,6 +280,29 @@ nau::math::mat4 NauUsdEditorMathUtils::gfMatrixToNauMatrix(const pxr::GfMatrix4d
     return resultMatrix;
 }
 
+nau::math::mat4 NauUsdEditorMathUtils::docMatrixToNauMatrix(const NauDocumentMat4& matrix)
+{
+    nau::math::mat4 resultMatrix;
+    for (int i = 0; i < 4; ++i) {
+        nau::math::vec4 resultRow(matrix.values[0 * 4 + i], matrix.values[1 * 4 + i], matrix.values[2 * 4 + i], matrix.values[3 * 4 + i]);
+        resultMatrix.setRow(i, resultRow);
+    }
+    return resultMatrix;
+}
+
+NauDocumentMat4 NauUsdEditorMathUtils::nauMatrixToDocMatrix(const nau::math::mat4& matrix)
+{
+    NauDocumentMat4 result;
+    for (int i = 0; i < 4; ++i) {
+        const nau::math::vec4 matrixRow = matrix.getRow(i);
+        result.values[0 * 4 + i] = matrixRow.getX();
+        result.values[1 * 4 + i] = matrixRow.getY();
+        result.values[2 * 4 + i] = matrixRow.getZ();
+        result.values[3 * 4 + i] = matrixRow.getW();
+    }
+    return result;
+}
+
 QMatrix3x3 NauUsdEditorMathUtils::gfMatrixToTrsComposition(const pxr::GfMatrix4d& matrix)
 {
     auto translation = matrix.ExtractTranslation();

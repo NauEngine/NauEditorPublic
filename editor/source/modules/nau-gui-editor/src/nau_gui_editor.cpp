@@ -4,8 +4,8 @@
 #include "nau_gui_editor.hpp"
 #include "nau/utils/nau_usd_editor_utils.hpp"
 #include "nau/document-usd/nau_usd_document.hpp"
+#include "nau/selection/nau_usd_normalized_container.hpp"
 #include "nau/undo-redo/nau_document_commands.hpp"
-#include "nau/document-usd/nau_usd_selection_utils.hpp"
 #include "nau/prim-factory/nau_usd_prim_creator.hpp"
 #include "nau_log.hpp"
 #include "nau/scene/scene_manager.h"
@@ -366,7 +366,16 @@ void NauGuiEditor::initOutlinerClient()
 
     // Subscribe usd scene to usd outliner client
     m_outlinerClient->connect(m_outlinerClient.get(), &NauGuiOutlinerClient::eventPrimDeleteRequested, [this]() {
-        const NauUsdNormalizedContainer normalizedContainer(NauUsdSelectionUtils::selectedPrims(*m_selectionContainer));
+        std::vector<pxr::UsdPrim> prims;
+        if (m_document) {
+            if (auto usdDoc = dynamic_cast<const NauUsdDocument*>(m_document.get())) {
+                for (auto id : m_selectionContainer->selection()) {
+                    auto p = usdDoc->stage()->GetPrimAtPath(usdDoc->pathFromNode(id));
+                    if (p.IsValid()) prims.push_back(p);
+                }
+            }
+        }
+        const NauUsdNormalizedContainer normalizedContainer(prims);
         m_sceneUndoRedoSystem->groupBegin(normalizedContainer.count());
         removePrims(normalizedContainer.data());
     });
@@ -379,17 +388,42 @@ void NauGuiEditor::initOutlinerClient()
 
     m_outlinerClient->connect(m_outlinerClient.get(), &NauGuiOutlinerClient::eventPrimCreateRequested, [this](const std::string& typeName) {
         const bool isComponent = false;
-        createPrim(NauUsdSelectionUtils::lastSelectedPath(*m_selectionContainer), pxr::TfToken(typeName), pxr::TfToken(typeName), isComponent);
+        pxr::SdfPath parentPath = pxr::SdfPath::EmptyPath();
+        if (m_document) {
+            if (auto lastId = m_selectionContainer->lastSelected()) {
+                if (auto usdDoc = dynamic_cast<const NauUsdDocument*>(m_document.get())) {
+                    parentPath = usdDoc->pathFromNode(lastId);
+                }
+            }
+        }
+        createPrim(parentPath, pxr::TfToken(typeName), pxr::TfToken(typeName), isComponent);
     });
 
     m_outlinerClient->connect(m_outlinerClient.get(), &NauGuiOutlinerClient::eventPrimsPasteRequested, [this](const std::vector<PXR_NS::UsdPrim>& primsToPaste) {
         const NauUsdNormalizedContainer normalizedContainer(primsToPaste);
         m_sceneUndoRedoSystem->groupBegin(normalizedContainer.count());
-        addPrimsFromOther(normalizedContainer.data(), NauUsdSelectionUtils::lastSelectedPath(*m_selectionContainer));
+        pxr::SdfPath parentPath = pxr::SdfPath::EmptyPath();
+        if (m_document) {
+            if (auto lastId = m_selectionContainer->lastSelected()) {
+                if (auto usdDoc = dynamic_cast<const NauUsdDocument*>(m_document.get())) {
+                    parentPath = usdDoc->pathFromNode(lastId);
+                }
+            }
+        }
+        addPrimsFromOther(normalizedContainer.data(), parentPath);
     });
 
     m_outlinerClient->connect(m_outlinerClient.get(), &NauGuiOutlinerClient::eventPrimsDuplicateRequested, [this]() {
-        const NauUsdNormalizedContainer normalizedContainer(NauUsdSelectionUtils::selectedPrims(*m_selectionContainer));
+        std::vector<pxr::UsdPrim> prims;
+        if (m_document) {
+            if (auto usdDoc = dynamic_cast<const NauUsdDocument*>(m_document.get())) {
+                for (auto id : m_selectionContainer->selection()) {
+                    auto p = usdDoc->stage()->GetPrimAtPath(usdDoc->pathFromNode(id));
+                    if (p.IsValid()) prims.push_back(p);
+                }
+            }
+        }
+        const NauUsdNormalizedContainer normalizedContainer(prims);
         m_sceneUndoRedoSystem->groupBegin(normalizedContainer.count());
         addPrimsFromOther(normalizedContainer.data());
     });

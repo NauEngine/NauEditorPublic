@@ -47,15 +47,15 @@ private:
     void startUse();
     void stopUse();
 
-    void onSelectionChanged(const NauUsdPrimsSelection& selection);
+    void onSelectionChanged(const NauDocumentSelection& selection);
 
 public:
     // TODO: Make it non-static
-    inline static NauDelegate<const pxr::SdfPath&, const pxr::GfMatrix4d&, const pxr::GfMatrix4d&> StopUsingDelegate;
+    inline static NauDelegate<const NauDocumentNodeId&, const NauDocumentMat4&, const NauDocumentMat4&> StopUsingDelegate;
 
 protected:
     std::unique_ptr<NauGizmoAbstract> m_gizmo;
-    std::unordered_map<std::string, pxr::GfMatrix4d> m_originalSelectedObjectsTransform;
+    std::unordered_map<NauDocumentNodeId, NauDocumentMat4> m_originalSelectedObjectsTransform;
 
     NauDocumentSelectionContainerPtr m_container;
 

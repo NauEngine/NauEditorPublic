@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 
 #include "nau/nau_usd_scene_synchronizer.hpp"
+#include "nau/document-usd/nau_usd_document.hpp"
 #include "nau/scene/scene_manager.h"
 #include "nau/scene/scene_factory.h"
 #include "nau/service/service_provider.h"
@@ -400,3 +401,45 @@ pxr::SdfPath NauUsdSceneSynchronizer::primFromSceneObject(const nau::Uid& uid)
 
     return findPrim(rootAdapter);
 }
+
+void NauUsdSceneSynchronizer::setDocument(NauDocumentPtr document)
+{
+    m_document = std::dynamic_pointer_cast<NauUsdDocument>(document);
+}
+
+nau::scene::SceneObject::WeakRef NauUsdSceneSynchronizer::sceneObjectByNode(NauDocumentNodeId id) const
+{
+    if (!m_document || !id) {
+        return nullptr;
+    }
+    return sceneObjectByPrimPath(m_document->pathFromNode(id));
+}
+
+NauDocumentNodeId NauUsdSceneSynchronizer::nodeFromSceneObject(const nau::Uid& uid)
+{
+    if (!m_document) {
+        return {};
+    }
+    pxr::SdfPath path = primFromSceneObject(uid);
+    if (path.IsEmpty()) {
+        return {};
+    }
+    return m_document->nodeFromPath(path);
+}
+
+void NauUsdSceneSynchronizer::focusOnObject(NauDocumentNodeId id) const
+{
+    if (!m_document || !id) {
+        return;
+    }
+    focusOnObject(m_document->pathFromNode(id));
+}
+
+void NauUsdSceneSynchronizer::addBillboard(NauDocumentNodeId id, const std::string& primType) const
+{
+    if (!m_document || !id) {
+        return;
+    }
+    addBillboard(m_document->pathFromNode(id), primType);
+}
+

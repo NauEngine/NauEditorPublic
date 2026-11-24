@@ -43,16 +43,16 @@ private:
     void startUse();
     void stopUse();
 
-    void onSelectionChanged(const NauUsdPrimsSelection& selection);
+    void onSelectionChanged(const NauDocumentSelection& selection);
 
-    void createObjectGizoms(const pxr::UsdPrim& prim);
-    void addCameraGizmo(const pxr::UsdPrim& prim);
+    void createObjectGizoms(NauDocumentNodeId id);
+    void addCameraGizmo(NauDocumentNodeId id);
 
 private:
     NauCallbackId m_transformToolCallbackId;
 
     std::vector<std::unique_ptr<NauGizmoAbstract>> m_gizmos;
-    std::unordered_map<std::string, pxr::GfMatrix4d> m_originalSelectedObjectsTransform;
+    std::unordered_map<NauDocumentNodeId, NauDocumentMat4> m_originalSelectedObjectsTransform;
 
     NauDocumentSelectionContainerPtr m_container;
 

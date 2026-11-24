@@ -51,22 +51,20 @@ bool NauObjectTools::isUsing() const
 
 void NauObjectTools::updateBasis()
 {
+    if (!m_container || !m_container->document()) {
+        return;
+    }
+    const auto& selection = m_container->selection();
+    if (selection.empty()) {
+        return;
+    }
+    auto primTransform = m_container->document()->worldTransform(selection.back());
+    const nau::math::mat4 transform = NauUsdEditorMathUtils::docMatrixToNauMatrix(primTransform);
     for (auto& gizmo: m_gizmos) {
         if (gizmo->isActive()) {
-            auto primTransform = NauUsdPrimUtils::worldPrimTransform(NauUsdSelectionUtils::selectedPrims(*m_container).back());
-            const nau::math::mat4 transform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
             gizmo->setBasis(transform);
         }
     }
-}
-
-std::string NauObjectTools::getComponentTypeName(const pxr::UsdPrim& prim)
-{
-    std::string typeName;
-    if (pxr::UsdNauComponent component{prim}) {
-        component.GetComponentTypeNameAttr().Get(&typeName);
-    }
-    return typeName;
 }
 
 nau::math::mat4 NauObjectTools::transform(const nau::math::mat4& transform, const nau::math::vec3& delta) const
@@ -84,27 +82,32 @@ nau::math::mat4 NauObjectTools::transform(const nau::math::mat4& transform, cons
 
 void NauObjectTools::applyDeltaToSelection(nau::math::vec3 delta)
 {
-    for (auto selected: NauUsdSelectionUtils::selectedPrims(*m_container)) {
-        auto primTransform = NauUsdPrimUtils::localPrimTransform(selected);
-        const nau::math::mat4 oldTransform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
-        const pxr::GfMatrix4d newTransform = NauUsdEditorMathUtils::nauMatrixToGfMatrix(transform(oldTransform, delta));
-        NauUsdPrimUtils::setPrimTransform(selected, newTransform);
+    if (!m_container || !m_container->document()) {
+        return;
+    }
+    auto doc = m_container->document();
+    for (auto selected: m_container->selection()) {
+        auto primTransform = doc->worldTransform(selected);
+        const nau::math::mat4 oldTransform = NauUsdEditorMathUtils::docMatrixToNauMatrix(primTransform);
+        const NauDocumentMat4 newTransform = NauUsdEditorMathUtils::nauMatrixToDocMatrix(transform(oldTransform, delta));
+        doc->setWorldTransform(selected, newTransform);
     }
 }
 
 void NauObjectTools::init()
 {
-    auto selection = NauUsdSelectionUtils::selectedPrims(*m_container);
+    if (m_container && m_container->document()) {
+        const auto& selection = m_container->selection();
+        for (auto& gizmo: m_gizmos) {
+            if (!selection.empty()) {
+                auto primTransform = m_container->document()->worldTransform(selection.back());
+                const nau::math::mat4 transform = NauUsdEditorMathUtils::docMatrixToNauMatrix(primTransform);
+                gizmo->activate(transform);
+            }
+        }
+    }
 
     for (auto& gizmo: m_gizmos) {
-        // set gizmo pivot if there is a selected object
-        if (!selection.empty()) {
-            // get pivot from first object from selection
-            auto primTransform = NauUsdPrimUtils::worldPrimTransform(selection.back());
-            const nau::math::mat4 transform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
-            gizmo->activate(transform);
-        }
-
         m_startedUsingCallbackId = gizmo->startedUsing.addCallback([this]() {
             startUse();
         });
@@ -120,17 +123,17 @@ void NauObjectTools::init()
         });
     }
 
-    auto selectionChangedLambda = [this](const NauDocumentSelection&) {
-        onSelectionChanged(NauUsdSelectionUtils::selectedPrims(*m_container));
+    auto selectionChangedLambda = [this](const NauDocumentSelection& selection) {
+        onSelectionChanged(selection);
     };
     m_selectionChangedCallbackId = m_container->selectionChangedDelegate.addCallback(selectionChangedLambda);
 
     m_transformToolCallbackId = NauTransformTool::StopUsingDelegate.addCallback(
-            [this](const pxr::SdfPath& primPath,
-                   const pxr::GfMatrix4d& originalTransform,
-                   const pxr::GfMatrix4d& newTransform)
+            [this](const NauDocumentNodeId& nodeId,
+                   const NauDocumentMat4& originalTransform,
+                   const NauDocumentMat4& newTransform)
             {
-                const nau::math::mat4 transform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(newTransform);
+                const nau::math::mat4 transform = NauUsdEditorMathUtils::docMatrixToNauMatrix(newTransform);
                 for (auto& gizmo: m_gizmos) {
                     gizmo->setBasis(transform);
                 }
@@ -152,9 +155,17 @@ void NauObjectTools::terminate()
 void NauObjectTools::startUse()
 {
     m_originalSelectedObjectsTransform.clear();
-
-    for (auto selected: NauUsdSelectionUtils::selectedPrims(*m_container)) {
-        m_originalSelectedObjectsTransform[selected.GetPrimPath().GetString()] = NauUsdPrimUtils::localPrimTransform(selected);
+    if (!m_container || !m_container->document()) {
+        return;
+    }
+    auto doc = m_container->document();
+    for (auto selected: m_container->selection()) {
+        auto valOpt = doc->property(selected, std::string(NauDocumentPropertyKeys::transform));
+        if (valOpt && std::holds_alternative<NauDocumentMat4>(*valOpt)) {
+            m_originalSelectedObjectsTransform[selected] = std::get<NauDocumentMat4>(*valOpt);
+        } else {
+            m_originalSelectedObjectsTransform[selected] = NauDocumentMat4{};
+        }
     }
 }
 
@@ -163,32 +174,38 @@ void NauObjectTools::stopUse()
     m_originalSelectedObjectsTransform.clear();
 }
 
-void NauObjectTools::onSelectionChanged(const NauUsdPrimsSelection& selection)
+void NauObjectTools::onSelectionChanged(const NauDocumentSelection& selection)
 {
     for (auto& gizmo: m_gizmos) {
         gizmo->deactivate();
     }
     m_gizmos.clear();
     if (!selection.empty()) {
-        const pxr::UsdPrim& selectedPrim = selection.back();
-        createObjectGizoms(selectedPrim);
+        createObjectGizoms(selection.back());
     }
-    for (auto& gizmo: m_gizmos) {
-        auto primTransform = NauUsdPrimUtils::worldPrimTransform(selection.back());
-        const nau::math::mat4 transform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
-        gizmo->activate(transform);
+    if (m_container && m_container->document() && !selection.empty()) {
+        auto primTransform = m_container->document()->worldTransform(selection.back());
+        const nau::math::mat4 transform = NauUsdEditorMathUtils::docMatrixToNauMatrix(primTransform);
+        for (auto& gizmo: m_gizmos) {
+            gizmo->activate(transform);
+        }
     }
 }
 
-void NauObjectTools::createObjectGizoms(const pxr::UsdPrim& prim)
+void NauObjectTools::createObjectGizoms(NauDocumentNodeId id)
 {
+    if (!m_container || !m_container->document()) {
+        return;
+    }
+    auto doc = m_container->document();
     constexpr std::string_view CAMERA_TYPE = "nau::scene::CameraComponent";
     constexpr std::string_view DIRECTIONAL_LIGHT_TYPE = "nau::scene::DirectionalLightComponent";
 
-    std::string typeName = getComponentTypeName(prim);
+    auto infoOpt = doc->nodeInfo(id);
+    std::string typeName = infoOpt ? infoOpt->typeName : "";
 
     if (typeName == CAMERA_TYPE) {
-        addCameraGizmo(prim);
+        addCameraGizmo(id);
         return;
     }
 
@@ -196,8 +213,13 @@ void NauObjectTools::createObjectGizoms(const pxr::UsdPrim& prim)
         m_gizmos.emplace_back(std::make_unique<NauDirectionalLightGizmo>());
     }
 
-    for (auto child: prim.GetAllChildren()) {
-        typeName = getComponentTypeName(child);
+    for (auto child: doc->components(id)) {
+        auto childInfoOpt = doc->nodeInfo(child);
+        typeName = childInfoOpt ? childInfoOpt->typeName : "";
+        if (typeName == CAMERA_TYPE) {
+            addCameraGizmo(child);
+            return;
+        }
         if (typeName == DIRECTIONAL_LIGHT_TYPE) {
             m_gizmos.emplace_back(std::make_unique<NauDirectionalLightGizmo>());
             break;
@@ -205,31 +227,39 @@ void NauObjectTools::createObjectGizoms(const pxr::UsdPrim& prim)
     }
 }
 
-void NauObjectTools::addCameraGizmo(const pxr::UsdPrim& prim)
+void NauObjectTools::addCameraGizmo(NauDocumentNodeId id)
 {
-    auto getCameraParams = [prim]() -> std::vector<nau::math::Point3> {
-
-        constexpr std::string_view FOV_NAME = "FieldOfView";
-        constexpr std::string_view FAR_NAME = "ClipFarPlane";
-        constexpr std::string_view NEAR_NAME = "ClipNearPlane";
-
+    auto container = m_container;
+    auto getCameraParams = [container, id]() -> std::vector<nau::math::Point3> {
         float fovValue = 60.f;
         float nearValue = 0.f;
         float farValue = 1000.f;
-        pxr::VtValue value;
 
-        UsdProxy::UsdProxyPrim proxyPrim{prim};
-        for (auto&& [_, property]: proxyPrim.getProperties()) {
-            const std::string& propertyName = property->getName().GetString();
-            property->getValue(&value);
-            if (propertyName == FOV_NAME) {
-                fovValue = value.Get<float>();
-            } else if (propertyName == FAR_NAME) {
-                farValue = value.Get<float>();
-            } else if (propertyName == NEAR_NAME) {
-                nearValue = value.Get<float>();
+        if (container && container->document()) {
+            auto doc = container->document();
+            NauDocumentNodeId camId = id;
+            constexpr std::string_view CAMERA_TYPE = "nau::scene::CameraComponent";
+            auto infoOpt = doc->nodeInfo(id);
+            if (infoOpt && infoOpt->typeName != CAMERA_TYPE) {
+                for (auto comp : doc->components(id)) {
+                    auto compInfoOpt = doc->nodeInfo(comp);
+                    if (compInfoOpt && compInfoOpt->typeName == CAMERA_TYPE) {
+                        camId = comp;
+                        break;
+                    }
+                }
+            }
+            if (auto v = doc->property(camId, "FieldOfView")) {
+                if (const auto* val = std::get_if<double>(&*v)) fovValue = static_cast<float>(*val);
+            }
+            if (auto v = doc->property(camId, "ClipFarPlane")) {
+                if (const auto* val = std::get_if<double>(&*v)) farValue = static_cast<float>(*val);
+            }
+            if (auto v = doc->property(camId, "ClipNearPlane")) {
+                if (const auto* val = std::get_if<double>(&*v)) nearValue = static_cast<float>(*val);
             }
         }
+
         pxr::GfCamera camera;
         camera.SetClippingRange({nearValue, farValue});
         camera.SetPerspectiveFromAspectRatioAndFieldOfView(16.f / 9.f, fovValue, pxr::GfCamera::FOVHorizontal);

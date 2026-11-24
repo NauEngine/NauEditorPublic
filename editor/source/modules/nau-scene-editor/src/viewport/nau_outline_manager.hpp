@@ -6,6 +6,7 @@
 #pragma once
 
 #include "nau/viewport/nau_outline_manager_interface.hpp"
+#include "nau/document/nau_document_interface.hpp"
 #include "nau/math/dag_color.h"
 #include "nau/scene/scene_object.h"
 #include "nau/selection/nau_usd_normalized_container.hpp"
@@ -25,6 +26,7 @@ public:
 
     void setWidth(float width);
     void setColor(const nau::math::Color4& color);
+    void setHighlightObjects(const std::vector<NauDocumentNodeId>& selection);
     void setHighlightObjects(const NauUsdPrimsSelection& selection);
     void reset() noexcept;
 

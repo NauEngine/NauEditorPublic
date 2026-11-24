@@ -6,6 +6,7 @@
 #pragma once
 
 #include "nau/nau_usd_scene_synchronizer_config.hpp"
+#include "nau/document/nau_document_interface.hpp"
 #include "usd_translator/usd_translator.h"
 
 #include "nau/scene/internal/scene_listener.h"
@@ -39,6 +40,8 @@ private:
     nau::scene::IScene::WeakRef m_engineCurrentScene;
 };
 
+
+class NauUsdDocument;
 
 // ** NauUsdSceneSynchronizer
 // TODO: Make an interface for the scene synchronizer
@@ -77,13 +80,18 @@ public:
 
     void startSyncFromEditorScene(pxr::UsdStageRefPtr editorScene);
     void startSyncFromEngineScene(pxr::UsdStageRefPtr emptyEditorScene, const std::string& coreScenePath);
+    void setDocument(NauDocumentPtr document);
 
     nau::scene::SceneObject::WeakRef sceneObjectByPrimPath(const pxr::SdfPath& path) const;
+    nau::scene::SceneObject::WeakRef sceneObjectByNode(NauDocumentNodeId id) const;
     pxr::SdfPath primFromSceneObject(const nau::Uid& uid);
+    NauDocumentNodeId nodeFromSceneObject(const nau::Uid& uid);
 
     // TODO: Move to controller
     void focusOnObject(const pxr::SdfPath& primPath) const;
+    void focusOnObject(NauDocumentNodeId id) const;
     void addBillboard(const pxr::SdfPath& primPath, const std::string& primType) const;
+    void addBillboard(NauDocumentNodeId id, const std::string& primType) const;
 
     UsdTranslator::StageTranslator* translator() const;
 
@@ -98,6 +106,7 @@ private:
 
 private:
     pxr::UsdStageRefPtr m_editorCurrentScene;
+    std::shared_ptr<NauUsdDocument> m_document;
     nau::scene::IScene::WeakRef m_engineCurrentScene;
 
     std::shared_ptr<UsdTranslator::StageTranslator> m_sceneTranslator;

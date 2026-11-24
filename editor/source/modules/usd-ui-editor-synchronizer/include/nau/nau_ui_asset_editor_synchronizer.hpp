@@ -6,6 +6,7 @@
 #pragma once
 
 #include "nau/nau_ui_asset_editor_synchronizer_config.hpp"
+#include "nau/document/nau_document_interface.hpp"
 #include "nau/undo-redo/nau_usd_scene_undo_redo.hpp"
 #include "nau/selection/nau_document_selection_container.hpp"
 #include "usd_translator/usd_translator.h"
@@ -60,6 +61,7 @@ public:
     void onEditorSceneChanged(pxr::UsdStageRefPtr editorScene, nau::scene::IWorld::WeakRef uiWorld);
 
     void focusOnObject(const pxr::SdfPath& primPath);
+    void focusOnObject(NauDocumentNodeId id);
 
 private:
     void startSelectionSync();
