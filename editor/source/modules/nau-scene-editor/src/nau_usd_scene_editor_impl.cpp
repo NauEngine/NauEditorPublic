@@ -151,6 +151,7 @@ void NauUsdSceneEditor::terminate()
     m_sceneUndoRedoSystem->unbindCurrentDocument();
     m_document.reset();
     m_uiTranslator.reset();
+    m_outlinerClient->setDocument(nullptr);
 }
 
 bool NauUsdSceneEditor::openAsset(const std::string& assetPath)
@@ -394,16 +395,18 @@ void NauUsdSceneEditor::initOutlinerClient()
         const auto& table = outlinerWidget->outlinerTab();
         const auto& selected = table.getSelectedRowsWithGuids();
 
-        std::vector<std::string> selectedPaths;
+        std::vector<NauDocumentNodeId> selectedIds;
 
         // TODO: Try to do it without cast
         auto usdOutlinerClient = dynamic_cast<NauUsdOutlinerClient*>(this->outlinerClient().get());
 
         for (const auto& item : selected) {
-            selectedPaths.push_back(usdOutlinerClient->pathFromModelIndex(item));
+            if (auto id = usdOutlinerClient->nodeIdFromModelIndex(item)) {
+                selectedIds.push_back(id);
+            }
         }
 
-        NauUsdSelectionUtils::updateFromPaths(*m_selectionContainer, selectedPaths);
+        m_selectionContainer->updateFromIds(selectedIds);
     });
 
     // Selection from usd scene
@@ -416,9 +419,8 @@ void NauUsdSceneEditor::initOutlinerClient()
             return;
         }
 
-        for (const pxr::UsdPrim& selectedPrim : NauUsdSelectionUtils::selectedPrims(*m_selectionContainer)) {
-            QTreeWidgetItem* item = m_outlinerClient->itemFromPath(selectedPrim.GetPath().GetString());
-            if (item) {
+        for (const NauDocumentNodeId& id : selection) {
+            if (QTreeWidgetItem* item = m_outlinerClient->itemFromId(id)) {
                 item->setSelected(true);
             }
         }
@@ -543,10 +545,9 @@ void NauUsdSceneEditor::onSceneLoaded(pxr::UsdStageRefPtr scene, NauUsdSceneSync
     m_document = NauUsdDocument::fromStage(scene);
     m_sceneUndoRedoSystem->bindCurrentDocument(m_document);
     m_selectionContainer->setDocument(m_document);
-    m_outlinerClient->updateItemsFromScene(scene);
+    m_outlinerClient->setDocument(m_document);
 
     m_uiTranslator = std::make_unique<NauUsdSceneUITranslator>(scene);
-    m_uiTranslator->addClient(m_outlinerClient);
     m_uiTranslator->addClient(m_inspectorClient);
 
     m_sceneSyncMode = syncMode;
@@ -566,6 +567,7 @@ void NauUsdSceneEditor::onSceneUnloaded()
     m_sceneUndoRedoSystem->unbindCurrentDocument();
     m_document.reset();
     m_uiTranslator.reset();
+    m_outlinerClient->setDocument(nullptr);
 
     if (m_sceneSyncMode == NauUsdSceneSynchronizer::SyncMode::FromEditor) {
         m_sceneSynchronizer->startSyncFromEditorScene(nullptr);

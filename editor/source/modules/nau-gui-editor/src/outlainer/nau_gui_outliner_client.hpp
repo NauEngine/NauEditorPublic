@@ -9,7 +9,7 @@
 #include "../nau_gui_editor_config.hpp"
 
 
-// ** NauUsdOutlinerClient
+// ** NauGuiOutlinerClient
 
 class NAU_GUI_EDITOR_API NauGuiOutlinerClient : public NauUsdOutlinerClient
 {
