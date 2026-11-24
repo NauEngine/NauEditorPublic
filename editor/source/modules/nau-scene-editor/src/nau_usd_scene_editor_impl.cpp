@@ -4,6 +4,7 @@
 #include "nau_usd_scene_editor_impl.hpp"
 #include "nau/utils/nau_usd_editor_utils.hpp"
 #include "nau/document-usd/nau_usd_document.hpp"
+#include "nau/undo-redo/nau_document_commands.hpp"
 #include "nau/document-usd/nau_usd_selection_utils.hpp"
 
 #include "nau/service/service_provider.h"
@@ -152,6 +153,7 @@ void NauUsdSceneEditor::terminate()
     m_document.reset();
     m_uiTranslator.reset();
     m_outlinerClient->setDocument(nullptr);
+    m_inspectorClient->setDocument(nullptr);
 }
 
 bool NauUsdSceneEditor::openAsset(const std::string& assetPath)
@@ -262,28 +264,35 @@ void NauUsdSceneEditor::initInspectorClient()
     auto inspectorWidget = m_mainEditor->mainWindow().inspector();
     m_inspectorClient = std::make_shared<NauUsdInspectorClient>(inspectorWidget);
 
-    m_inspectorClient->connect(m_inspectorClient.get(), &NauUsdInspectorClient::eventComponentAdded, [this](const PXR_NS::SdfPath& parentPath, const PXR_NS::TfToken typeName) {
-        const bool isComponent = true;
-        std::string uniquePath = "";
-        createPrim(parentPath,  typeName, typeName, isComponent, uniquePath);
-    });
-    m_inspectorClient->connect(m_inspectorClient.get(), &NauUsdInspectorClient::eventComponentRemoved, [this](const PXR_NS::SdfPath& path) {
-        m_sceneUndoRedoSystem->addCommand<NauCommandRemoveUsdPrim>(path.GetString());
+    m_inspectorClient->connect(m_inspectorClient.get(), &NauUsdInspectorClient::eventNodeComponentAdded, [this](const NauDocumentNodeId& parentId, const std::string& typeName) {
+        NauDocumentNodeCreateInfo info{
+            .parent = parentId,
+            .typeName = typeName,
+            .kind = NauDocumentNodeKind::Component,
+            .nameHint = typeName,
+        };
+        m_sceneUndoRedoSystem->addCommand<NauCommandCreateNode>(info);
     });
 
-    m_inspectorClient->connect(m_inspectorClient.get(), &NauUsdInspectorClient::eventPropertyChanged, [this](const PXR_NS::SdfPath& path, const PXR_NS::TfToken propName, const PXR_NS::VtValue& value) {
-        // TODO: Remove "if" when the broadcast from the engine scene to usd is completed 
-        if (m_uiTranslator) {
-            NauUITranslatorNotificationBlock block(m_uiTranslator.get());
-            m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty>(path, propName, value);
+    m_inspectorClient->connect(m_inspectorClient.get(), &NauUsdInspectorClient::eventNodeComponentRemoved, [this](const NauDocumentNodeId& id) {
+        m_sceneUndoRedoSystem->addCommand<NauCommandRemoveNode>(id);
+    });
+
+    m_inspectorClient->connect(m_inspectorClient.get(), &NauUsdInspectorClient::eventNodePropertyChanged, [this](const NauDocumentNodeId& id, const std::string& propName, const NauDocumentValue& value) {
+        if (m_document) {
+            NauDocumentChangeBlock block(*m_document);
+            m_sceneUndoRedoSystem->addCommand<NauCommandChangeNodeProperty>(id, propName, value);
+        } else {
+            m_sceneUndoRedoSystem->addCommand<NauCommandChangeNodeProperty>(id, propName, value);
         }
     });
 
-    m_inspectorClient->connect(m_inspectorClient.get(), &NauUsdInspectorClient::eventAssetReferenceChanged, [this](const PXR_NS::SdfPath& path, const PXR_NS::VtValue& value) {
-        // TODO: Remove "if" when the broadcast from the engine scene to usd is completed 
-        if (m_uiTranslator) {
-            NauUITranslatorNotificationBlock block(m_uiTranslator.get());
-            m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimAssetReference>(path, value);
+    m_inspectorClient->connect(m_inspectorClient.get(), &NauUsdInspectorClient::eventNodeAssetReferenceChanged, [this](const NauDocumentNodeId& id, const NauDocumentAssetRef& value) {
+        if (m_document) {
+            NauDocumentChangeBlock block(*m_document);
+            m_sceneUndoRedoSystem->addCommand<NauCommandChangeNodeAssetReference>(id, value);
+        } else {
+            m_sceneUndoRedoSystem->addCommand<NauCommandChangeNodeAssetReference>(id, value);
         }
     });
 
@@ -293,7 +302,7 @@ void NauUsdSceneEditor::initInspectorClient()
             return;
         }
 
-        m_inspectorClient->buildFromPrim(NauUsdSelectionUtils::selectedPrims(*m_selectionContainer).back());
+        m_inspectorClient->buildFromNode(selection.back());
     });
 }
 
@@ -546,9 +555,9 @@ void NauUsdSceneEditor::onSceneLoaded(pxr::UsdStageRefPtr scene, NauUsdSceneSync
     m_sceneUndoRedoSystem->bindCurrentDocument(m_document);
     m_selectionContainer->setDocument(m_document);
     m_outlinerClient->setDocument(m_document);
+    m_inspectorClient->setDocument(m_document);
 
     m_uiTranslator = std::make_unique<NauUsdSceneUITranslator>(scene);
-    m_uiTranslator->addClient(m_inspectorClient);
 
     m_sceneSyncMode = syncMode;
 
@@ -568,6 +577,7 @@ void NauUsdSceneEditor::onSceneUnloaded()
     m_document.reset();
     m_uiTranslator.reset();
     m_outlinerClient->setDocument(nullptr);
+    m_inspectorClient->setDocument(nullptr);
 
     if (m_sceneSyncMode == NauUsdSceneSynchronizer::SyncMode::FromEditor) {
         m_sceneSynchronizer->startSyncFromEditorScene(nullptr);
