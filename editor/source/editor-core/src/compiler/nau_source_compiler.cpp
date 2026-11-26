@@ -35,10 +35,15 @@ namespace {
         BuildProgressPipe(const BuildProgressPipe&) = delete;
         BuildProgressPipe& operator=(const BuildProgressPipe&) = delete;
         QString name() const { return m_handle == INVALID_HANDLE_VALUE ? QString() : m_name; }
+        // Nonblocking (PIPE_NOWAIT): returns immediately with ERROR_PIPE_LISTENING
+        // and makes the instance listen before the child process starts.
+        void connect()
+        {
+            if (m_handle != INVALID_HANDLE_VALUE) ConnectNamedPipe(m_handle, nullptr);
+        }
         void drain(NauBuildProgressParser& parser)
         {
             if (m_handle == INVALID_HANDLE_VALUE) return;
-            ConnectNamedPipe(m_handle, nullptr);
             char buffer[8192];
             DWORD available = 0;
             while (PeekNamedPipe(m_handle, nullptr, 0, nullptr, &available, nullptr) && available)
@@ -159,7 +164,10 @@ namespace {
         environment.remove("NAU_BUILD_EVENTS_PIPE");
 #ifdef Q_OS_WIN
         BuildProgressPipe progressPipe(static_cast<bool>(progressSink));
-        if (!progressPipe.name().isEmpty()) environment.insert("NAU_BUILD_EVENTS_PIPE", progressPipe.name());
+        if (!progressPipe.name().isEmpty()) {
+            environment.insert("NAU_BUILD_EVENTS_PIPE", progressPipe.name());
+            progressPipe.connect();
+        }
 #endif
         configureProcess.setWorkingDirectory(config.projectRootDir);
         configureProcess.setProcessEnvironment(environment);
@@ -217,10 +225,8 @@ namespace {
         config.logFile.write(errors);
 
         log.clear();
-        for (const auto& line : out.split('\n'))
-            if (!line.startsWith("NAU_BUILD_EVENT ")) log.append(line);
-        for (const auto& line : errors.split('\n'))
-            if (!line.startsWith("NAU_BUILD_EVENT ")) log.append(line);
+        log += out.split('\n');
+        log += errors.split('\n');
         log.append(QStringLiteral("Build tool finished with %1").arg(configureProcess.exitCode()).toLocal8Bit());
 
         return configureProcess.exitStatus() == QProcess::NormalExit
