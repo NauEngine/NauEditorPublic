@@ -156,7 +156,10 @@ namespace nau::editor
 
             if (!visual.mesh)
             {
-                visual.activation = m_visualScene->getRoot().attachChildAsync(createVisual(visual));
+                if (m_visualScene)
+                {
+                    visual.activation = m_visualScene->getRoot().attachChildAsync(createVisual(visual));
+                }
             }
             else if (visual.dirty)
             {
