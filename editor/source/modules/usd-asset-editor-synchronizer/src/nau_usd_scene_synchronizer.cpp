@@ -5,7 +5,7 @@
 #include "nau_camera_visuals.hpp"
 #include <algorithm>
 #include "nau/io/virtual_file_system.h"
-#include "usd_translator/usd_component_adapter.h"
+#include "nau_camera_transform.hpp"
 #include "usd_proxy/usd_stage_watcher.h"
 #include <QCoreApplication>
 #include <QTimer>
@@ -22,7 +22,6 @@
 #include "nau/prim-factory/nau_usd_prim_factory.hpp"
 
 #include "pxr/usd/usd/primRange.h"
-#include "pxr/base/gf/rotation.h"
 #include "pxr/usd/usdGeom/xformCache.h"
 #include "pxr/usd/usdGeom/xformable.h"
 #include "nau/assets/asset_manager.h"
@@ -35,25 +34,9 @@
 
 namespace
 {
-    const UsdTranslator::ComponentAdapter* componentAdapter(const UsdTranslator::IPrimAdapter& adapter)
-    {
-        // UsdTranslator is built without C++ RTTI. Its registered adapter type
-        // identifies the two ComponentAdapter implementations used by cameras.
-        const std::string_view type = adapter.getType();
-        return type == "NauComponent" || type == "NauSceneComponent" ? static_cast<const UsdTranslator::ComponentAdapter*>(&adapter) : nullptr;
-    }
-
-    bool isCameraPrim(const pxr::UsdPrim& prim)
-    {
-        static const pxr::TfToken componentType("componentTypeName");
-        std::string type;
-        const pxr::UsdAttribute attribute = prim.GetAttribute(componentType);
-        return attribute && attribute.Get(&type) && type == "nau::scene::CameraComponent";
-    }
-
     pxr::UsdPrim selectedCameraPrim(const pxr::UsdPrim& selection)
     {
-        if (!selection || isCameraPrim(selection))
+        if (!selection || !NauUsdPrimUtils::cameraComponentType(selection).IsEmpty())
         {
             return selection;
         }
@@ -62,7 +45,7 @@ namespace
         {
             for (const pxr::UsdPrim& child : selection.GetChildren())
             {
-                if (NauUsdPrimUtils::isPrimComponent(child) && isCameraPrim(child))
+                if (NauUsdPrimUtils::isPrimComponent(child) && !NauUsdPrimUtils::cameraComponentType(child).IsEmpty())
                 {
                     return child;
                 }
@@ -88,68 +71,33 @@ namespace
         return nullptr;
     }
 
-    nau::math::Transform cameraTransformFromMatrix(const pxr::GfMatrix4d& matrix)
+    UsdTranslator::IPrimAdapter::Ptr adapterAtPath(UsdTranslator::IPrimAdapter::Ptr adapter, const pxr::SdfPath& path)
     {
-        const pxr::GfVec3d translation = matrix.ExtractTranslation();
-        pxr::GfVec3d scale;
-        pxr::GfMatrix4d rotationMatrix(1.0);
-        int axisCount = 0;
-        int lastAxis = 0;
-        for (int axis = 0; axis < 3; ++axis)
+        for (const auto& prefix : path.GetPrefixes())
         {
-            const pxr::GfVec3d row = matrix.GetRow3(axis);
-            scale[axis] = row.GetLength();
-            if (scale[axis] > 0.0)
+            if (!adapter)
             {
-                rotationMatrix.SetRow3(axis, row / scale[axis]);
-                ++axisCount;
-                lastAxis = axis;
+                break;
             }
+            adapter = adapter->getChild(prefix.GetNameToken());
         }
-
-        pxr::GfQuatd rotation(1.0);
-        if (axisCount >= 2)
-        {
-            for (int axis = 0; axis < 3; ++axis)
-            {
-                if (scale[axis] == 0.0)
-                {
-                    rotationMatrix.SetRow3(axis, pxr::GfCross(rotationMatrix.GetRow3((axis + 1) % 3), rotationMatrix.GetRow3((axis + 2) % 3)).GetNormalized());
-                }
-            }
-            if (rotationMatrix.GetDeterminant3() < 0.0)
-            {
-                rotationMatrix.SetRow3(0, -rotationMatrix.GetRow3(0));
-                scale[0] = -scale[0];
-            }
-            rotationMatrix.Orthonormalize(false);
-            rotation = rotationMatrix.ExtractRotationQuat().GetNormalized();
-        }
-        else if (axisCount == 1)
-        {
-            rotation = pxr::GfRotation(pxr::GfVec3d::Axis(lastAxis), rotationMatrix.GetRow3(lastAxis)).GetQuat();
-        }
-
-        const pxr::GfVec3d imaginary = rotation.GetImaginary();
-        return nau::math::Transform(
-            {static_cast<float>(imaginary[0]), static_cast<float>(imaginary[1]), static_cast<float>(imaginary[2]), static_cast<float>(rotation.GetReal())},
-            {static_cast<float>(translation[0]), static_cast<float>(translation[1]), static_cast<float>(translation[2])},
-            {static_cast<float>(scale[0]), static_cast<float>(scale[1]), static_cast<float>(scale[2])});
+        return adapter;
     }
 
-    nau::math::Transform cameraWorldTransform(const UsdTranslator::IPrimAdapter::Ptr& rootAdapter, const nau::scene::CameraComponent& camera)
+    void updateCameraSubtree(const UsdTranslator::IPrimAdapter::Ptr& adapter, nau::editor::CameraVisuals& visuals)
     {
-        const UsdTranslator::IPrimAdapter::Ptr adapter = findAdapter(rootAdapter, [&camera](const UsdTranslator::IPrimAdapter::Ptr& candidate)
+        if (!adapter)
         {
-            const UsdTranslator::ComponentAdapter* adapter = componentAdapter(*candidate);
-            return adapter && adapter->getComponent().get() == &camera;
-        });
-        if (!adapter || !adapter->getPrim())
-        {
-            return camera.getWorldTransform();
+            return;
         }
-        pxr::UsdGeomXformCache cache;
-        return cameraTransformFromMatrix(cache.GetLocalToWorldTransform(adapter->getPrim()));
+        if (auto component = adapter->getComponent(); component && component->is<nau::scene::CameraComponent>())
+        {
+            visuals.updateCameraPrim(*component, adapter->getPrim());
+        }
+        for (const auto& [name, child] : adapter->getChildren())
+        {
+            updateCameraSubtree(child, visuals);
+        }
     }
 
     std::optional<nau::math::Transform> cameraPreviewUsdPose(const UsdTranslator::IPrimAdapter::Ptr& rootAdapter, const pxr::UsdPrim& cameraPrim)
@@ -177,7 +125,7 @@ namespace
             if (resetStack || local.GetDeterminant3() <= 0.0 ||
                 ((skippedAncestor || skippedOps) && local != pxr::GfMatrix4d(1.0)))
             {
-                return cameraTransformFromMatrix(cache.GetLocalToWorldTransform(cameraPrim));
+                return nau::editor::cameraTransformFromMatrix(cache.GetLocalToWorldTransform(cameraPrim));
             }
             if (object)
             {
@@ -189,20 +137,22 @@ namespace
         return std::nullopt;
     }
 
-    bool cameraTransformsChanged(const pxr::UsdNotice::ObjectsChanged& notice)
+    pxr::SdfPathVector changedTransformRoots(const pxr::UsdNotice::ObjectsChanged& notice)
     {
-        if (!notice.GetResyncedPaths().empty())
+        pxr::SdfPathVector paths;
+        for (const auto& path : notice.GetResyncedPaths())
         {
-            return true;
+            paths.push_back(path.IsPropertyPath() ? path.GetPrimPath() : path);
         }
-        for (const pxr::SdfPath& path : notice.GetChangedInfoOnlyPaths())
+        for (const auto& path : notice.GetChangedInfoOnlyPaths())
         {
             if (path.IsPropertyPath() && pxr::UsdGeomXformable::IsTransformationAffectedByAttrNamed(path.GetNameToken()))
             {
-                return true;
+                paths.push_back(path.GetPrimPath());
             }
         }
-        return false;
+        pxr::SdfPath::RemoveDescendentPaths(&paths);
+        return paths;
     }
 }
 
@@ -411,14 +361,20 @@ void NauUsdSceneSynchronizer::startSyncFromEditorSceneInternal(pxr::UsdStageRefP
         }
         m_cameraVisuals = eastl::make_unique<nau::editor::CameraVisuals>(*m_engineCurrentScene, [this](const nau::scene::CameraComponent& camera)
         {
-            return cameraWorldTransform(m_sceneTranslator->getRootAdapter(), camera);
+            // A component may finish activating after the USD resync notification.
+            auto adapter = findAdapter(m_sceneTranslator->getRootAdapter(), [&camera](const auto& candidate)
+            {
+                return candidate->getComponent().get() == &camera;
+            });
+            return adapter ? adapter->getPrim() : pxr::UsdPrim{};
         });
+        updateCameraSubtree(m_sceneTranslator->getRootAdapter(), *m_cameraVisuals);
         co_await m_cameraVisuals->activate();
         m_cameraTransformWatcher = std::make_unique<UsdProxy::StageObjectChangedWatcher>(m_editorCurrentScene, [this](const pxr::UsdNotice::ObjectsChanged& notice)
         {
-            if (cameraTransformsChanged(notice))
+            for (const auto& path : changedTransformRoots(notice))
             {
-                m_cameraVisuals->updateTransforms();
+                updateCameraSubtree(adapterAtPath(m_sceneTranslator->getRootAdapter(), path), *m_cameraVisuals);
             }
             if (!m_previewSelection.IsEmpty())
             {
@@ -575,17 +531,14 @@ void NauUsdSceneSynchronizer::refreshCameraPreview()
                 return {};
             }
         }
-        if (const auto* component = componentAdapter(*adapter))
+        if (auto camera = adapter->getComponent(); camera && camera->is<nau::scene::CameraComponent>())
         {
-            if (auto camera = component->getComponent(); camera && camera->is<nau::scene::CameraComponent>())
+            if (resolved.get() != camera.get())
             {
-                if (resolved.get() != camera.get())
-                {
-                    resolved = camera;
-                    target = {camera->getUid(), cameraPreviewUsdPose(m_sceneTranslator->getRootAdapter(), cameraPrim)};
-                }
-                return target;
+                resolved = camera;
+                target = {camera->getUid(), cameraPreviewUsdPose(m_sceneTranslator->getRootAdapter(), cameraPrim)};
             }
+            return target;
         }
         return {};
     });
@@ -604,9 +557,8 @@ pxr::SdfPath NauUsdSceneSynchronizer::primFromCameraMesh(const nau::Uid& uid) co
     }
     const UsdTranslator::IPrimAdapter::Ptr adapter = findAdapter(m_sceneTranslator->getRootAdapter(), [&cameraUid](const UsdTranslator::IPrimAdapter::Ptr& candidate)
     {
-        const UsdTranslator::ComponentAdapter* adapter = componentAdapter(*candidate);
-        return adapter && adapter->getComponent()
-            && adapter->getComponent()->getUid() == cameraUid;
+        auto component = candidate->getComponent();
+        return component && component->getUid() == cameraUid;
     });
     return adapter ? adapter->getPrimPath() : pxr::SdfPath{};
 }
@@ -618,24 +570,18 @@ std::vector<nau::Uid> NauUsdSceneSynchronizer::cameraMeshUidsForPrim(const pxr::
     {
         return result;
     }
-    const UsdTranslator::IPrimAdapter::Ptr adapter = findAdapter(m_sceneTranslator->getRootAdapter(), [&path](const UsdTranslator::IPrimAdapter::Ptr& candidate)
-    {
-        return candidate->getPrimPath() == path;
-    });
+    const UsdTranslator::IPrimAdapter::Ptr adapter = adapterAtPath(m_sceneTranslator->getRootAdapter(), path);
     if (!adapter)
     {
         return result;
     }
-    if (const UsdTranslator::ComponentAdapter* cameraAdapter = componentAdapter(*adapter))
+    if (auto component = adapter->getComponent(); component && component->is<nau::scene::CameraComponent>())
     {
-        if (nau::scene::ObjectWeakRef<nau::scene::Component> component = cameraAdapter->getComponent(); component && component->is<nau::scene::CameraComponent>())
+        if (nau::Uid uid = m_cameraVisuals->meshUidForCamera(component->getUid()))
         {
-            if (nau::Uid uid = m_cameraVisuals->meshUidForCamera(component->getUid()))
-            {
-                result.push_back(uid);
-            }
-            return result;
+            result.push_back(uid);
         }
+        return result;
     }
     if (nau::scene::SceneObject::WeakRef object = adapter->getSceneObject())
     {

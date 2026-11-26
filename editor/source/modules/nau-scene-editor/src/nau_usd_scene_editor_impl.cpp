@@ -135,7 +135,10 @@ void NauUsdSceneEditor::preTerminate()
 {
     m_selectionContainer->selectionChangedDelegate.deleteCallback(m_cameraPreviewCallbackId);
     // Drain camera mesh activations
-    m_sceneSynchronizer->stopCameraVisuals();
+    if (m_sceneSynchronizer)
+    {
+        m_sceneSynchronizer->stopCameraVisuals();
+    }
     // Unlink viewport from container
     m_viewport->setParent(nullptr);
 }
@@ -658,13 +661,8 @@ void NauUsdSceneEditor::addPrimFromOther(const pxr::SdfPathSet& primsPaths, PXR_
         return;
     }
 
-    pxr::TfToken creationType = other.GetTypeName();
-    const pxr::UsdAttribute componentTypeAttribute = other.GetAttribute(pxr::TfToken("componentTypeName"));
-    std::string componentTypeName;
-    if (componentTypeAttribute && componentTypeAttribute.Get(&componentTypeName) && componentTypeName == "nau::scene::CameraComponent")
-    {
-        creationType = pxr::TfToken(componentTypeName);
-    }
+    const pxr::TfToken cameraType = NauUsdPrimUtils::cameraComponentType(other);
+    const pxr::TfToken creationType = cameraType.IsEmpty() ? other.GetTypeName() : cameraType;
 
     std::string uniquePath = "";
     PXR_NS::UsdPrim newPrim = createPrim(parentPath, other.GetName(), creationType, NauUsdPrimUtils::isPrimComponent(other), uniquePath);

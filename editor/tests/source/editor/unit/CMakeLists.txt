@@ -88,3 +88,13 @@ set_target_properties(NauEditorUnitTests PROPERTIES RUNTIME_OUTPUT_DIRECTORY_REL
 
 include(GoogleTest)
 gtest_discover_tests(NauEditorUnitTests)
+
+if(TARGET NauKernel AND TARGET gf)
+    add_executable(NauCameraTransformTests nau_camera_transform_tests.cpp)
+    target_include_directories(NauCameraTransformTests PRIVATE
+        "${NAU_EDITOR_SOURCE_DIR}/../modules/usd-asset-editor-synchronizer/src")
+    target_link_libraries(NauCameraTransformTests PRIVATE GTest::gtest_main NauKernel gf)
+    nau_add_compile_options(NauCameraTransformTests ENABLE_RTTI)
+    set_target_properties(NauCameraTransformTests PROPERTIES FOLDER "${NauEditorFolder}/tests")
+    gtest_discover_tests(NauCameraTransformTests DISCOVERY_MODE PRE_TEST)
+endif()

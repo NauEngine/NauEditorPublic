@@ -4,7 +4,8 @@
 #include "nau_camera_visuals.hpp"
 #include "nau_camera_preview_layout.hpp"
 
-#include <EASTL/unordered_set.h>
+#include "nau_camera_transform.hpp"
+#include "pxr/usd/usdGeom/xformCache.h"
 
 #include <utility>
 
@@ -17,9 +18,9 @@
 
 namespace nau::editor
 {
-    CameraVisuals::CameraVisuals(scene::IScene& scene, TransformResolver transformResolver) :
+    CameraVisuals::CameraVisuals(scene::IScene& scene, PrimResolver primResolver) :
         m_scene(scene),
-        m_transformResolver(std::move(transformResolver))
+        m_primResolver(std::move(primResolver))
     {
         for (const scene::Component* component : scene.getRoot().getComponents(true))
         {
@@ -178,35 +179,50 @@ namespace nau::editor
         {
             return;
         }
-        if (const scene::CameraComponent* camera = component.as<const scene::CameraComponent*>())
+        if (component.is<scene::CameraComponent>())
         {
-            Visual& visual = m_visuals.try_emplace(camera->getUid()).first->second;
-            // USD reparenting can replace a component before its old visual is
-            // removed. Retain the mesh and any pending activation for this UID.
-            visual.camera = *const_cast<scene::CameraComponent*>(camera);
-            visual.dirty = true;
+            auto* active = getServiceProvider().get<scene::ISceneManagerInternal>().findComponent(component.getUid());
+            if (active != &component)
+            {
+                return;
+            }
+            Visual& visual = m_visuals[component.getUid()];
+            if (visual.camera.get() != active)
+            {
+                // A replacement can reuse the UID while the old mesh is still activating.
+                visual.camera = *active->as<scene::CameraComponent*>();
+                visual.prim = {};
+                visual.dirty = true;
+            }
         }
     }
 
     void CameraVisuals::updateTransform(Visual& visual)
     {
-        const math::Transform transform = m_transformResolver ? m_transformResolver(*visual.camera) : visual.camera->getWorldTransform();
+        if (!visual.prim && m_primResolver)
+        {
+            visual.prim = m_primResolver(*visual.camera);
+        }
+        const math::Transform transform = visual.prim
+            ? cameraTransformFromMatrix(pxr::UsdGeomXformCache().GetLocalToWorldTransform(visual.prim))
+            : visual.camera->getWorldTransform();
         visual.mesh->setWorldTransform(transform);
         visual.dirty = false;
     }
 
-    void CameraVisuals::updateTransforms()
+    void CameraVisuals::updateCameraPrim(const scene::Component& camera, const pxr::UsdPrim& prim)
     {
-        if (!m_running)
+        auto entry = m_visuals.find(camera.getUid());
+        if (entry == m_visuals.end() || entry->second.camera.get() != &camera)
         {
             return;
         }
-        for (auto& [uid, visual] : m_visuals)
+        Visual& visual = entry->second;
+        visual.prim = prim;
+        visual.dirty = true;
+        if (m_running && visual.mesh && (!visual.activation || visual.activation.isReady()))
         {
-            if (visual.camera && visual.mesh && (!visual.activation || visual.activation.isReady()))
-            {
-                updateTransform(visual);
-            }
+            updateTransform(visual);
         }
     }
 
@@ -311,12 +327,13 @@ namespace nau::editor
 
     void CameraVisuals::onComponentsChange(eastl::span<const scene::Component*> components)
     {
-        const eastl::unordered_set<const scene::Component*> changed(components.begin(), components.end());
-        for (auto& [uid, visual] : m_visuals)
+        for (const scene::Component* component : components)
         {
-            if (visual.camera && changed.contains(visual.camera.get()))
+            auto entry = m_visuals.find(component->getUid());
+            // Bound meshes already follow USD notices, including changes to ancestors.
+            if (entry != m_visuals.end() && entry->second.camera.get() == component && !entry->second.prim)
             {
-                visual.dirty = true;
+                entry->second.dirty = true;
             }
         }
     }

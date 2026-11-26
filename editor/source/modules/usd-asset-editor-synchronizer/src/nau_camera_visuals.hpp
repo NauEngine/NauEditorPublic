@@ -6,6 +6,7 @@
 #include <EASTL/unordered_map.h>
 #include <EASTL/vector.h>
 #include <QRect>
+#include "pxr/usd/usd/prim.h"
 
 #include <functional>
 #include <optional>
@@ -24,7 +25,7 @@ namespace nau::editor
     class CameraVisuals final : public scene::ISceneListener
     {
     public:
-        using TransformResolver = std::function<math::Transform(const scene::CameraComponent&)>;
+        using PrimResolver = std::function<pxr::UsdPrim(const scene::CameraComponent&)>;
 
         struct PreviewCamera
         {
@@ -32,7 +33,7 @@ namespace nau::editor
             std::optional<math::Transform> worldPose;
         };
 
-        explicit CameraVisuals(scene::IScene& scene, TransformResolver transformResolver = {});
+        explicit CameraVisuals(scene::IScene& scene, PrimResolver primResolver = {});
         CameraVisuals(const CameraVisuals&) = delete;
         CameraVisuals(CameraVisuals&&) = delete;
         CameraVisuals& operator=(const CameraVisuals&) = delete;
@@ -41,7 +42,7 @@ namespace nau::editor
 
         async::Task<> activate();
         async::Task<> shutdown();
-        void updateTransforms();
+        void updateCameraPrim(const scene::Component& camera, const pxr::UsdPrim& prim);
         void setPreviewCamera(std::function<PreviewCamera()> resolver);
         void trackEditorBillboard(scene::BillboardComponent& billboard);
 
@@ -54,6 +55,7 @@ namespace nau::editor
             scene::ObjectWeakRef<scene::CameraComponent> camera;
             scene::ObjectWeakRef<scene::StaticMeshComponent> mesh;
             async::Task<scene::SceneObject::WeakRef> activation;
+            pxr::UsdPrim prim;
             bool dirty = true;
         };
 
@@ -74,7 +76,7 @@ namespace nau::editor
     private:
         scene::IScene::WeakRef m_scene;
         scene::IScene::WeakRef m_visualScene;
-        TransformResolver m_transformResolver;
+        PrimResolver m_primResolver;
         std::function<PreviewCamera()> m_resolvePreviewCamera;
         Uid m_previewCameraUid = NullUid;
         QRect m_previewRect;
