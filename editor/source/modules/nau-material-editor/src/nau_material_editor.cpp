@@ -51,6 +51,9 @@ void NauMaterialEditor::initialize(NauEditorInterface* mainEditor)
 
 void NauMaterialEditor::terminate()
 {
+    if (auto translator = std::move(m_stageTranslator)) {
+        Nau::EditorEngine().runTaskSync(translator->stopFollowing().detach());
+    }
     if (m_sceneUndoRedoSystem) {
         m_sceneUndoRedoSystem->unbindCurrentScene();
     }
@@ -152,7 +155,7 @@ bool NauMaterialEditor::saveAsset(const std::string& assetPath)
                 {
                     std::filesystem::path assetPath = materialPath.Get<pxr::SdfAssetPath>().GetResolvedPath();
                     if (assetPath == currentAssetPath) {
-                        translator->forceUpdate(adapter->getPrim());
+                        translator->forceUpdate(adapter->getPrim()).detach();
                     }
                 }
             }
@@ -163,7 +166,9 @@ bool NauMaterialEditor::saveAsset(const std::string& assetPath)
             updatePrimMaterial(child.second);
         }
     };
-    updatePrimMaterial(translator->getRootAdapter());
+    if (translator && translator->getRootAdapter()) {
+        updatePrimMaterial(translator->getRootAdapter());
+    }
 
     NED_TRACE("Material asset saved to {}.", assetPath);
     return true;
@@ -363,7 +368,7 @@ void NauMaterialEditor::refreshPreviewMeshMaterial()
     }
     if (m_stageTranslator)
     {
-        m_stageTranslator->forceUpdate(previewMeshPrim);
+        m_stageTranslator->forceUpdate(previewMeshPrim).detach();
     }
 }
 

@@ -167,6 +167,9 @@ NauUsdSceneSynchronizer::NauUsdSceneSynchronizer()
 
 NauUsdSceneSynchronizer::~NauUsdSceneSynchronizer()
 {
+    if (m_sceneTranslator) {
+        stopSyncFromEditorSceneInternal();
+    }
 }
 
 void NauUsdSceneSynchronizer::startSyncFromEditorScene(pxr::UsdStageRefPtr scene)
@@ -227,11 +230,12 @@ void NauUsdSceneSynchronizer::startSyncFromEditorSceneInternal(pxr::UsdStageRefP
 
 void NauUsdSceneSynchronizer::stopSyncFromEditorSceneInternal()
 {
+    if (auto translator = std::move(m_sceneTranslator)) {
+        Nau::EditorEngine().runTaskSync(translator->stopFollowing().detach());
+    }
     if (!m_engineCurrentScene) {
         return;
     }
-
-    m_sceneTranslator.reset();
 
     nau::getServiceProvider().get<nau::scene::ISceneManager>().deactivateScene(m_engineCurrentScene);
     m_engineCurrentScene = nullptr;
