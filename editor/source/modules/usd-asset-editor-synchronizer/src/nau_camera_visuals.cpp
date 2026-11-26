@@ -27,6 +27,12 @@ namespace nau::editor
 
     async::Task<> CameraVisuals::activate()
     {
+        scene::IWorld* const world = m_scene ? m_scene->getWorld() : nullptr;
+        if (!world)
+        {
+            co_return;
+        }
+
         scene::IScene::Ptr visualScene = getServiceProvider().get<scene::ISceneFactory>().createEmptyScene();
         visualScene->setName("Editor camera visuals");
         for (auto& [uid, visual] : m_visuals)
@@ -36,8 +42,8 @@ namespace nau::editor
                 visualScene->getRoot().attachChild(createVisual(visual));
             }
         }
-        m_visualScene = co_await m_scene->getWorld()->addScene(eastl::move(visualScene));
-        m_running = true;
+        m_visualScene = co_await world->addScene(eastl::move(visualScene));
+        m_running = static_cast<bool>(m_visualScene);
     }
 
     async::Task<> CameraVisuals::shutdown()
