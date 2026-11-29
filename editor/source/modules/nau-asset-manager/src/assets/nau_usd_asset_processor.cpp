@@ -14,9 +14,14 @@
 #include "nau/asset_tools/asset_api.h"
 
 #include <QApplication>
+#include <vector>
 #include "nau/usd_meta_tools/usd_meta_info.h"
 
 #include <pxr/usd/ar/defineResolver.h>
+#include <pxr/usd/sdf/layer.h>
+#include <pxr/usd/usd/attribute.h>
+#include <pxr/usd/usd/primRange.h>
+#include <pxr/usd/usd/stage.h>
 
 #include "nau/service/service_provider.h"
 #include "nau/assets/asset_db.h"
@@ -200,6 +205,93 @@ std::string NauUsdAssetProcessor::sourcePathFromAssetFile(const std::string& ass
     }
 
     return std::string();
+}
+
+std::string NauUsdAssetProcessor::assetSourceFile(const std::string& metaFilePath)
+{
+    // The path is taken from the meta file itself, not from asset database: database records aren't updated
+    // on moving, and a copied meta file has the same uid, so the database would point to the source of the original.
+    for (const nau::UsdMetaInfo& meta : nau::UsdMetaManager::instance().getInfo(metaFilePath)) {
+        if (meta.assetSourcePath.empty()) {
+            continue;
+        }
+
+        return meta.assetSourcePath;
+    }
+
+    return std::string();
+}
+
+bool NauUsdAssetProcessor::setAssetSourceFile(const std::string& metaFilePath, const std::string& sourceFileName)
+{
+    auto stage = pxr::UsdStage::Open(metaFilePath, pxr::UsdStage::LoadNone);
+    if (!stage) {
+        return false;
+    }
+
+    const auto pathToken = pxr::TfToken("path");
+    std::string oldSourceFileName;
+    std::vector<pxr::UsdAttribute> sourceAttributes;
+
+    for (const pxr::UsdPrim& prim : stage->TraverseAll()) {
+        auto pathAttribute = prim.GetAttribute(pathToken);
+
+        pxr::SdfAssetPath assetPath;
+        if (!pathAttribute || !pathAttribute.Get(&assetPath)) {
+            continue;
+        }
+
+        const auto& source = assetPath.GetAssetPath();
+        if (source.empty()) continue;
+        if (!oldSourceFileName.empty() && oldSourceFileName != source) {
+            NED_WARNING("Unable to change source of {}: multiple source paths", metaFilePath);
+            return false;
+        }
+        oldSourceFileName = source;
+        sourceAttributes.push_back(pathAttribute);
+    }
+
+    if (oldSourceFileName.empty()) {
+        return false;
+    }
+
+    // UsdStage::Open can share a cached layer. Restore its content on failure too.
+    const auto layer = stage->GetRootLayer();
+    const auto original = pxr::SdfLayer::CreateAnonymous();
+    original->TransferContent(layer);
+    for (const auto& attribute : sourceAttributes) {
+        if (!attribute.Set(pxr::SdfAssetPath(sourceFileName))) {
+            layer->TransferContent(original);
+            return false;
+        }
+    }
+
+    // Payloads of the prims refer to the source file too.
+    layer->UpdateCompositionAssetDependency(oldSourceFileName, sourceFileName);
+    if (!layer->Save()) {
+        layer->TransferContent(original);
+        return false;
+    }
+    return true;
+}
+
+bool NauUsdAssetProcessor::regenerateAssetUids(const std::string& metaFilePath)
+{
+    auto stage = pxr::UsdStage::Open(metaFilePath, pxr::UsdStage::LoadNone);
+    if (!stage) {
+        return false;
+    }
+
+    const auto uidToken = pxr::TfToken("uid");
+
+    for (const pxr::UsdPrim& prim : stage->TraverseAll()) {
+        auto uidAttribute = prim.GetAttribute(uidToken);
+        if (uidAttribute && !uidAttribute.Set(nau::toString(nau::Uid::generate()))) {
+            return false;
+        }
+    }
+
+    return stage->GetRootLayer()->Save();
 }
 
 std::string_view NauUsdAssetProcessor::assetFileFilter() const

@@ -1,4 +1,4 @@
-﻿// Copyright 2024 N-GINN LLC. All rights reserved.
+// Copyright 2024 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 
 #include "nau_editor.hpp"
@@ -23,6 +23,7 @@
 #include "project/nau_project_manager_window.hpp"
 #include "nau_asset_importer.hpp"
 #include "nau_content_creator.hpp"
+#include "browser/nau_file_operations.hpp"
 #include "browser/nau_project_browser_item_type_resolver.hpp"
 #include "nau_log.hpp"
 #include "nau_settings.hpp"
@@ -370,6 +371,19 @@ void NauEditor::initAssetManagerModule()
 {
     auto& assetProcessor = Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>();
     m_assetManager = std::make_shared<NauAssetManager>(&assetProcessor);
+
+    NauFileOperations::setAssetMetaOperations({
+        [&assetProcessor](const QString& metaFilePath) {
+            return QString::fromStdString(assetProcessor.assetSourceFile(metaFilePath.toStdString()));
+        },
+        [&assetProcessor](const QString& metaFilePath, const QString& sourceFileName) {
+            return assetProcessor.setAssetSourceFile(metaFilePath.toStdString(), sourceFileName.toStdString());
+        },
+        [&assetProcessor](const QString& metaFilePath) {
+            return assetProcessor.regenerateAssetUids(metaFilePath.toStdString());
+        },
+        m_project->path().root().absolutePath(),
+    });
     m_assetManager->initialize(*m_project);
 
     NauFileAccess::setAssetManager(m_assetManager.get());
