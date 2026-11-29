@@ -21,7 +21,7 @@ public:
     // Meta file format is known to the asset system only, so it provides the operations on meta files.
     struct AssetMetaOperations
     {
-        // Returns the declared source path, including a missing source; empty means no source.
+        // Returns the path as written in the meta file; empty means no source.
         std::function<QString(const QString& metaFilePath)> sourcePath;
 
         // Makes meta file refer to the source with specified file name.
@@ -29,6 +29,7 @@ public:
 
         // Assigns new uids to meta file, so it becomes an independent asset.
         std::function<bool(const QString& metaFilePath)> regenerateUids;
+        QString assetRoot;
     };
 
     static void setAssetMetaOperations(AssetMetaOperations operations);
@@ -45,7 +46,7 @@ public:
     // Includes sources unless referenced by unselected assets.
     static bool moveAssetsToTrash(const QStringList& paths);
 
-    // Supports cross-volume moves; rolls back completed steps on failure.
+    // Moves directory contents as individual files; rolls back completed steps on failure.
     static bool movePaths(const QStringList& srcPaths, const QString& dstDir);
 
     // Returns the declared source path, even if missing; empty means no source.
@@ -82,6 +83,7 @@ private:
     static AssetMetaOperations m_assetMetaOperations;
 
     static bool isAssetMetaFile(const QString& path);
+    static bool checkSourceDependencies(const QStringList& paths, const QString& dstDir = {});
 
     static QString cutOperationMimeType();
     static QByteArray copyDropEffectData();

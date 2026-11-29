@@ -1,4 +1,4 @@
-﻿// Copyright 2024 N-GINN LLC. All rights reserved.
+// Copyright 2024 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 
 #include "nau_editor.hpp"
@@ -382,6 +382,7 @@ void NauEditor::initAssetManagerModule()
         [&assetProcessor](const QString& metaFilePath) {
             return assetProcessor.regenerateAssetUids(metaFilePath.toStdString());
         },
+        m_project->path().root().absolutePath(),
     });
     m_assetManager->initialize(*m_project);
 
