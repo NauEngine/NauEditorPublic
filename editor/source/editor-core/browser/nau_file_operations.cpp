@@ -281,6 +281,10 @@ bool NauFileOperations::renameAsset(const QString& path, const QString& newName)
     }
 
     const QString newPath = QFileInfo{path}.absoluteDir().absoluteFilePath(newName);
+    if (QFileInfo::exists(newPath) && QFileInfo{newPath} != QFileInfo{path}) {
+        NED_WARNING("Unable to rename asset: destination {} already exists", newPath.toUtf8().constData());
+        return false;
+    }
     NauFileTransaction transaction;
 
     const QString sourcePath = assetSourcePath(path);
@@ -288,13 +292,23 @@ bool NauFileOperations::renameAsset(const QString& path, const QString& newName)
         return transaction.moveFile(path, newPath);
     }
 
+    const QFileInfo sourceInfo{sourcePath};
+    if (QFileInfo{sourceInfo.absolutePath()} != QFileInfo{QFileInfo{path}.absolutePath()}) {
+        NED_WARNING("Unable to rename {}: its source is in another directory", path.toUtf8().constData());
+        return false;
+    }
+
+    const QString newSourceName = newName.chopped(assetMetaFileExtension.size());
+    const QString newSourcePath = sourceInfo.absoluteDir().absoluteFilePath(newSourceName);
+    if (QFileInfo::exists(newSourcePath) && QFileInfo{newSourcePath} != sourceInfo) {
+        NED_WARNING("Unable to rename asset: destination {} already exists", newSourcePath.toUtf8().constData());
+        return false;
+    }
+
     if (!assetsSharingSource(path).isEmpty()) {
         NED_WARNING("Unable to rename {}: its source is shared with other assets", path.toUtf8().constData());
         return false;
     }
-
-    const QFileInfo sourceInfo{sourcePath};
-    const QString newSourceName = newName.chopped(assetMetaFileExtension.size());
 
     if (QFileInfo{newSourceName}.suffix().compare(sourceInfo.suffix(), Qt::CaseInsensitive) != 0) {
         NED_WARNING("Unable to rename {} to {}: extension of the source file {} must stay the same",
@@ -311,7 +325,7 @@ bool NauFileOperations::renameAsset(const QString& path, const QString& newName)
         if (meta.error() != QFileDevice::NoError) return false;
     }
 
-    if (!transaction.moveFile(sourcePath, sourceInfo.absoluteDir().absoluteFilePath(newSourceName))
+    if (!transaction.moveFile(sourcePath, newSourcePath)
         || !transaction.moveFile(path, newPath)) {
         transaction.rollback();
         return false;
@@ -351,13 +365,29 @@ bool NauFileOperations::copyPaths(const QStringList& srcPaths, const QString& ds
             }
 
             const QString dstFileName = generateFileNameIfExists(dstPath.absoluteFilePath(srcInfo.fileName()));
-            if (!transaction.copyDirectory(srcPath, dstFileName)) return false;
-
-            QDirIterator it(dstFileName, {QStringLiteral("*") + assetMetaFileExtension}, QDir::Files, QDirIterator::Subdirectories);
+            const QDir sourceDir(srcInfo.absoluteFilePath());
+            const QDir copyDir(dstFileName);
+            QDirIterator it(sourceDir.absolutePath(), QDir::Files | QDir::Hidden | QDir::System,
+                QDirIterator::Subdirectories);
             while (it.hasNext()) {
-                newMetaFiles << it.next();
+                const QString meta = it.next();
+                if (!isAssetMetaFile(meta)) continue;
+
+                const QString copiedMeta = copyDir.absoluteFilePath(sourceDir.relativeFilePath(meta));
+                const QString link = m_assetMetaOperations.sourcePath ? m_assetMetaOperations.sourcePath(meta) : QString();
+                if (!link.isEmpty()) {
+                    const QString source = resolveSourcePath(meta, link);
+                    const QString copiedSource = copyDir.absoluteFilePath(sourceDir.relativeFilePath(source));
+                    if (!pathInside(sourceDir.absolutePath(), source) || !QFileInfo{source}.isFile()
+                        || QFileInfo{resolveSourcePath(copiedMeta, link)} != QFileInfo{QDir::cleanPath(copiedSource)}) {
+                        NED_WARNING("Unable to copy {}: source link in {} would not point to a copied file",
+                            srcPath.toUtf8().constData(), meta.toUtf8().constData());
+                        return false;
+                    }
+                }
+                newMetaFiles << copiedMeta;
             }
-            return true;
+            return transaction.copyDirectory(srcPath, dstFileName);
         }
 
         const QString sourcePath = assetSourcePath(srcPath);

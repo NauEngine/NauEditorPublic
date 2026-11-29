@@ -638,6 +638,21 @@ TEST_F(NauFileOperationsAssetTests, copyPathsRemovesCreatedFilesOnFailure)
     EXPECT_TRUE(QFileInfo::exists(tempDir.filePath("texture.png")));
 }
 
+TEST_F(NauFileOperationsAssetTests, copyPathsRejectsDirectoryWithExternalSource)
+{
+    const QString folder = tempDir.filePath("assets");
+    const QString source = tempDir.filePath("sources/texture.png");
+    const QString destination = tempDir.filePath("destination");
+    ASSERT_TRUE(createFile(source));
+    ASSERT_TRUE(createMetaFile(folder + "/texture.png.nausd", "../sources/texture.png\nold uid"));
+    ASSERT_TRUE(QDir().mkdir(destination));
+
+    EXPECT_FALSE(NauFileOperations::copyPaths({folder}, destination));
+    EXPECT_FALSE(QFileInfo::exists(destination + "/assets"));
+    EXPECT_EQ(readFile(folder + "/texture.png.nausd"), QByteArray("../sources/texture.png\nold uid"));
+    EXPECT_TRUE(QFileInfo::exists(source));
+}
+
 TEST_F(NauFileOperationsAssetTests, copyPathsDeclinesMissingSource)
 {
     const QString meta = tempDir.filePath("texture.png.nausd");
@@ -714,6 +729,39 @@ TEST_F(NauFileOperationsAssetTests, renameAssetDeclinesSharedSource)
     EXPECT_EQ(readFile(tempDir.filePath("texture.png.nausd")), QByteArray("texture.png\nold uid"));
     EXPECT_EQ(readFile(tempDir.filePath("copy.png.nausd")), QByteArray("texture.png\nold uid"));
     EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("renamed.png.nausd")));
+}
+
+TEST_F(NauFileOperationsAssetTests, renameAssetRejectsSourceInAnotherDirectory)
+{
+    const QString meta = tempDir.filePath("assets/texture.png.nausd");
+    const QString source = tempDir.filePath("sources/texture.png");
+    ASSERT_TRUE(createFile(source));
+    ASSERT_TRUE(createMetaFile(meta, "../sources/texture.png\nold uid"));
+
+    EXPECT_FALSE(NauFileOperations::renameAsset(meta, "renamed.png.nausd"));
+    EXPECT_EQ(readFile(meta), QByteArray("../sources/texture.png\nold uid"));
+    EXPECT_TRUE(QFileInfo::exists(source));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("assets/renamed.png.nausd")));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("sources/renamed.png")));
+}
+
+TEST_F(NauFileOperationsAssetTests, renameAssetKeepsFilesWhenEitherDestinationIsOccupied)
+{
+    const QString meta = tempDir.filePath("texture.png.nausd");
+    const QString source = tempDir.filePath("texture.png");
+    ASSERT_TRUE(createFile(source));
+    ASSERT_TRUE(createMetaFile(meta, "texture.png\nold uid"));
+    ASSERT_TRUE(createFile(tempDir.filePath("takenSource.png")));
+    ASSERT_TRUE(createMetaFile(tempDir.filePath("takenMeta.png.nausd"), "existing meta"));
+
+    EXPECT_FALSE(NauFileOperations::renameAsset(meta, "takenSource.png.nausd"));
+    EXPECT_FALSE(NauFileOperations::renameAsset(meta, "takenMeta.png.nausd"));
+    EXPECT_EQ(readFile(meta), QByteArray("texture.png\nold uid"));
+    EXPECT_EQ(readFile(source), QByteArray("nau"));
+    EXPECT_EQ(readFile(tempDir.filePath("takenSource.png")), QByteArray("nau"));
+    EXPECT_EQ(readFile(tempDir.filePath("takenMeta.png.nausd")), QByteArray("existing meta"));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("takenSource.png.nausd")));
+    EXPECT_FALSE(QFileInfo::exists(tempDir.filePath("takenMeta.png")));
 }
 
 TEST_F(NauFileOperationsAssetTests, renameAssetRestoresNamesOnFailure)
