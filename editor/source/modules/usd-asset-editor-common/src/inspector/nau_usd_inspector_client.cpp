@@ -205,6 +205,12 @@ void NauUsdInspectorClient::buildFromPrimInternal(PXR_NS::UsdPrim prim)
         if (auto attr = component.GetAttribute(pxr::TfToken("componentTypeName"))) {
             attr.Get(&realType);
         }
+
+        // Show VFX components under their own name instead of the generic prim type
+        if (realType == "nau::vfx::VFXComponent") {
+            componentName = "VFXComponent";
+        }
+
         NED_DEBUG("Inspector component: usdType='{}' componentTypeName='{}' displayName='{}'",
             componentName, realType, component.GetDisplayName());
 
@@ -348,6 +354,10 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
         }
 
         if (propertyName.GetString() == "PhysicsMaterial:material") {
+            usdType = prop.second->getName().GetString();
+        }
+
+        if (propertyName.GetString() == "vfxAssetPath") {
             usdType = prop.second->getName().GetString();
         }
 
