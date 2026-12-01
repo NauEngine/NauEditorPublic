@@ -214,7 +214,7 @@ void NauUsdSceneEditor::initPrimFactory()
     factory.addCreator("AudioEmitter", std::make_shared<NauDefaultUsdPrimCreator>());
     // TODO:
     // factory.addCreator("AudioListener", std::make_shared<NauDefaultUsdPrimCreator>());
-    factory.addCreator("NauAssetVFX", std::make_shared<NauResourceUsdPrimCreator>("../particles/baseVFX.usda.nausd", pxr::SdfPath("/Root/VFX")), "VFXInstance");
+    factory.addCreator("NauAssetVFX", std::make_shared<NauResourceUsdPrimCreator>("../particles/baseVFX.usda.nausd", pxr::SdfPath("/Root/VFX")), QObject::tr("VFX Instance").toStdString());
     factory.addCreator("AnimationController", std::make_shared<NauDefaultUsdPrimCreator>());
     factory.addCreator("AnimationSkeleton", std::make_shared<NauDefaultUsdPrimCreator>());
     factory.addCreator("RigidBodyCube", std::make_shared<NauDefaultUsdPrimCreator>());
