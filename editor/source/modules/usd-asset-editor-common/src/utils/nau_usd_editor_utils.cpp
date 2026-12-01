@@ -1,4 +1,4 @@
-﻿// Copyright 2024 N-GINN LLC. All rights reserved.
+// Copyright 2024 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 
 #include "nau/utils/nau_usd_editor_utils.hpp"
@@ -96,6 +96,27 @@ bool NauUsdPrimUtils::isPrimComponent(pxr::UsdPrim prim)
     pxr::TfToken kindToken;
     prim.GetKind(&kindToken);
     return (pxr::KindRegistry::IsComponent(kindToken) || pxr::KindRegistry::IsSubComponent(kindToken));
+}
+
+std::string NauUsdPrimUtils::displayNameForProperty(const std::string& propertyName)
+{
+    QString name = QString::fromStdString(propertyName);
+
+    if (name == QStringLiteral("radiusmax")) {
+        name = QStringLiteral("radiusMax");
+    }
+
+    for (const auto& prefix : {QStringLiteral("fxForceField"), QStringLiteral("fxWind")}) {
+        if (name.startsWith(prefix)) {
+            name = name.mid(prefix.size());
+            break;
+        }
+    }
+
+    name.replace(QStringLiteral("fxInit"), QStringLiteral("Init"));
+    name.replace(QStringLiteral("FxInit"), QStringLiteral("Init"));
+
+    return name.toStdString();
 }
 
 PXR_NS::UsdGeomXformOp NauUsdPrimUtils::forceAddTransformOpOrder(PXR_NS::UsdGeomXformable& xformable)
