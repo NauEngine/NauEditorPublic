@@ -202,6 +202,21 @@ std::string NauUsdAssetProcessor::sourcePathFromAssetFile(const std::string& ass
     return std::string();
 }
 
+std::string NauUsdAssetProcessor::assetSourceFile(const std::string& metaFilePath)
+{
+    // The path is taken from the meta file itself, not from asset database: database records aren't updated
+    // on moving, and a copied meta file has the same uid, so the database would point to the source of the original.
+    for (const nau::UsdMetaInfo& meta : nau::UsdMetaManager::instance().getInfo(metaFilePath)) {
+        if (meta.assetSourcePath.empty()) {
+            continue;
+        }
+
+        return meta.assetSourcePath;
+    }
+
+    return std::string();
+}
+
 std::string_view NauUsdAssetProcessor::assetFileFilter() const
 {
     static constexpr std::string_view assetExtensionFilter = "*.nausd";
