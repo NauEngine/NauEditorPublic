@@ -1757,6 +1757,13 @@ All rights reserved</source>
     </message>
 </context>
 <context>
+    <name>NauUsdInspectorClient</name>
+    <message>
+        <source>Static bodies only</source>
+        <translation>Static bodies only</translation>
+    </message>
+</context>
+<context>
     <name>NauUsdPropertyMatrix</name>
     <message>
         <source>Position</source>

@@ -140,7 +140,7 @@ bool NauVFXEditor::saveAsset(const std::string& assetPath)
                 {
                     auto assetUID = vfxPath.Get<std::string>();
                     if (assetUID == uidVal.Get<std::string>()) {
-                        translator->forceUpdate(adapter->getPrim());
+                        translator->forceUpdate(adapter->getPrim()).detach();
                     }
                 }
             }
@@ -151,7 +151,9 @@ bool NauVFXEditor::saveAsset(const std::string& assetPath)
             updatePrimVFX(child.second);
         }
     };
-    updatePrimVFX(translator->getRootAdapter());
+    if (translator && translator->getRootAdapter()) {
+        updatePrimVFX(translator->getRootAdapter());
+    }
 
     NED_TRACE("VFX asset saved to {}.", assetPath);
     return true;
