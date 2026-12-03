@@ -49,6 +49,7 @@ public:
     NauUsdPrimUtils() = delete;
 
     static bool isPrimComponent(pxr::UsdPrim prim);
+    static pxr::TfToken cameraComponentType(const pxr::UsdPrim& prim);
 
     // Deletes prim xFormOpOrder and creates a new one from one operation - transformOp
     static PXR_NS::UsdGeomXformOp forceAddTransformOpOrder(PXR_NS::UsdGeomXformable& xformable);
