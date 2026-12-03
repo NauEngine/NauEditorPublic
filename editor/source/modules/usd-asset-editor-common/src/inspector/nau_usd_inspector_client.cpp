@@ -446,7 +446,7 @@ NauUsdPropertyAbstract* NauUsdInspectorClient::createPropertyWidget(const PXR_NS
     // TODO: Get type from val (VtValue)
     auto typeName = rawTypeName;
 
-    auto propertyWidget = NauUsdPropertyFactory::createPropertyWidget(typeName, propertyName.GetString(), metaInfo);
+    auto propertyWidget = NauUsdPropertyFactory::createPropertyWidget(typeName, NauUsdPrimUtils::displayNameForProperty(propertyName.GetString()), metaInfo);
 
     if (propertyWidget != nullptr) {
 
