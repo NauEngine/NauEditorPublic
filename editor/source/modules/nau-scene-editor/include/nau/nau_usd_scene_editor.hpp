@@ -6,7 +6,7 @@
 #pragma once
 
 #include "nau/nau_usd_scene_editor_config.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_document_selection_container.hpp"
 #include "nau/nau_usd_scene_synchronizer.hpp"
 #include "nau/viewport/nau_base_viewport_controller.hpp"
 #include "nau/viewport/nau_camera_controller.hpp"
@@ -24,7 +24,7 @@ class NAU_USD_SCENE_EDITOR_API NAU_ABSTRACT_TYPE NauUsdSceneEditorInterface : pu
     NAU_INTERFACE(NauUsdSceneEditorInterface, NauSceneEditorInterface)
 
 public:
-    virtual NauUsdSelectionContainerPtr selectionContainer() const noexcept = 0;
+    virtual NauDocumentSelectionContainerPtr selectionContainer() const noexcept = 0;
     virtual const NauUsdSceneSynchronizer& sceneSynchronizer() const noexcept = 0;
 
     // TODO: Do not use camera controller in scene editor interface

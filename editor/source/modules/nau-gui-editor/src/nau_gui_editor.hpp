@@ -10,7 +10,7 @@
 
 #include "nau/scene-manager/nau_usd_scene_manager.hpp"
 #include "nau/undo-redo/nau_usd_scene_undo_redo.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_document_selection_container.hpp"
 #include "nau/ui-translator/nau_usd_scene_ui_translator.hpp"
 
 #include "nau/assets/nau_asset_watcher.hpp"
@@ -132,8 +132,10 @@ private:
     std::shared_ptr<NauUsdInspectorClient> m_inspectorClient;
     std::unique_ptr<AttributeChangeListener> m_primChangeListener;
 
+    // One document per loaded scene, shared by the undo system and the selection
+    NauDocumentPtr m_document;
     NauUsdSceneUndoRedoSystemPtr m_sceneUndoRedoSystem;
-    NauUsdSelectionContainerPtr m_selectionContainer;
+    NauDocumentSelectionContainerPtr m_selectionContainer;
 
     std::unique_ptr<NauUsdSceneUITranslator> m_uiTranslator;
     std::unique_ptr<NauUsdUIAssetEditorSynchronizer> m_sceneEditorSynchronizer;

@@ -8,12 +8,12 @@
 // ** NauCommandSelectionChanged
 
 NauCommandSelectionChanged::NauCommandSelectionChanged(
-    pxr::UsdStageRefPtr scene,
-    const NauUsdSelectionContainerPtr selectionContainer,
-    const NauUsdPrimsSelection& oldSelection,
-    const NauUsdPrimsSelection& newSelection
+    NauDocumentPtr document,
+    const NauDocumentSelectionContainerPtr selectionContainer,
+    const NauDocumentSelection& oldSelection,
+    const NauDocumentSelection& newSelection
     )
-    : NauAbstractUsdSceneCommand(scene)
+    : NauAbstractDocumentCommand(std::move(document))
     , m_selectionContainer(selectionContainer)
     , m_oldSelection(oldSelection)
     , m_newSelection(newSelection)
@@ -22,13 +22,13 @@ NauCommandSelectionChanged::NauCommandSelectionChanged(
 
 void NauCommandSelectionChanged::execute()
 {
-    m_selectionContainer->updateFromPaths(m_currentScene, collectPaths(m_newSelection));
+    m_selectionContainer->updateFromIds(m_newSelection);
     NED_DEBUG("Execute prim selection command");
 }
 
 void NauCommandSelectionChanged::undo()
 {
-    m_selectionContainer->updateFromPaths(m_currentScene, collectPaths(m_oldSelection));
+    m_selectionContainer->updateFromIds(m_oldSelection);
     NED_DEBUG("Undo prim selection command");
 }
 
@@ -39,14 +39,4 @@ NauCommandDescriptor NauCommandSelectionChanged::description() const
         .name = "Selection changing",
         .objectId = "EditorSelection"
     };
-}
-
-std::vector<std::string> NauCommandSelectionChanged::collectPaths(const NauUsdPrimsSelection& selection)
-{
-    std::vector<std::string> selectedPaths;
-    for (const pxr::UsdPrim& prim : selection) {
-        selectedPaths.push_back(prim.GetPath().GetString());
-    }
-
-    return selectedPaths;
 }

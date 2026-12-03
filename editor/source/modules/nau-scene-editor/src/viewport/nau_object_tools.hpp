@@ -6,7 +6,8 @@
 #pragma once
 
 #include "nau/gizmo/nau_gizmo.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_document_selection_container.hpp"
+#include "nau/selection/nau_usd_normalized_container.hpp"
 
 #include <eastl/vector.h>
 #include <memory>
@@ -20,7 +21,7 @@
 class NauObjectTools final
 {
 public:
-    NauObjectTools(NauUsdSelectionContainerPtr container);
+    NauObjectTools(NauDocumentSelectionContainerPtr container);
     ~NauObjectTools() noexcept;
 
     void handleMouseInput(QMouseEvent* mouseEvent, float dpi);
@@ -42,18 +43,18 @@ private:
     void startUse();
     void stopUse();
 
-    void onSelectionChanged(const NauUsdPrimsSelection& selection);
+    void onSelectionChanged(const NauDocumentSelection& selection);
 
-    void createObjectGizoms(const pxr::UsdPrim& prim);
-    void addCameraGizmo(const pxr::UsdPrim& prim);
+    void createObjectGizoms(NauDocumentNodeId id);
+    void addCameraGizmo(NauDocumentNodeId id);
 
 private:
     NauCallbackId m_transformToolCallbackId;
 
     std::vector<std::unique_ptr<NauGizmoAbstract>> m_gizmos;
-    std::unordered_map<std::string, pxr::GfMatrix4d> m_originalSelectedObjectsTransform;
+    std::unordered_map<NauDocumentNodeId, NauDocumentMat4> m_originalSelectedObjectsTransform;
 
-    NauUsdSelectionContainerPtr m_container;
+    NauDocumentSelectionContainerPtr m_container;
 
     NauCallbackId m_startedUsingCallbackId;
     NauCallbackId m_applyDeltaCallbackId;

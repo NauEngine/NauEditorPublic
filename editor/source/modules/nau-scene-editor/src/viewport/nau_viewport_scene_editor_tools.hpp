@@ -6,7 +6,7 @@
 #pragma once
 
 #include "nau/viewport/nau_viewport_content_editor_tools.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_document_selection_container.hpp"
 #include "nau_transform_tools.hpp"
 #include "nau_object_tools.hpp"
 
@@ -16,7 +16,7 @@
 class NauSceneEditorViewportTools : public NauViewportContentToolsInterface
 {
 public:
-    NauSceneEditorViewportTools(NauUsdSelectionContainerPtr container);
+    NauSceneEditorViewportTools(NauDocumentSelectionContainerPtr container);
     ~NauSceneEditorViewportTools() = default;
 
     void handleMouseInput(QMouseEvent* mouseEvent, float dpi) override;
@@ -33,7 +33,7 @@ private:
     NauEditingMode m_editMode;
     GizmoCoordinateSpace m_coordinateSpace;
 
-    NauUsdSelectionContainerPtr m_selectionContainer;
+    NauDocumentSelectionContainerPtr m_selectionContainer;
     std::unique_ptr<NauTransformTool> m_activeTool;
     std::unique_ptr<NauObjectTools> m_objectTools;
 };

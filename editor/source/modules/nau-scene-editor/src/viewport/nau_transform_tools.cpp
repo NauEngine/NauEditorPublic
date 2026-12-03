@@ -7,13 +7,14 @@
 #include "nau/math/math.h"
 
 #include "nau/utils/nau_usd_editor_utils.hpp"
+#include "nau/document-usd/nau_usd_selection_utils.hpp"
 
 #include <algorithm>
 
 
 // ** NauTransformTool
 
-NauTransformTool::NauTransformTool(std::unique_ptr<NauGizmoAbstract>&& gizmo, NauUsdSelectionContainerPtr container)
+NauTransformTool::NauTransformTool(std::unique_ptr<NauGizmoAbstract>&& gizmo, NauDocumentSelectionContainerPtr container)
     : m_gizmo(std::move(gizmo))
     , m_applyDeltaCallbackId()
     , m_stoppedUsingCallbackId()
@@ -34,10 +35,13 @@ void NauTransformTool::handleMouseInput(QMouseEvent* mouseEvent, float dpi)
 
 void NauTransformTool::updateBasis()
 {
-    if (m_gizmo->isActive()) {
-        auto primTransform = NauUsdPrimUtils::worldPrimTransform(m_container->selection().back());
-        const nau::math::mat4 transform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
-        m_gizmo->setBasis(transform);
+    if (m_gizmo->isActive() && m_container && m_container->document()) {
+        const auto& sel = m_container->selection();
+        if (!sel.empty()) {
+            auto primTransform = m_container->document()->worldTransform(sel.back());
+            const nau::math::mat4 transform = NauUsdEditorMathUtils::docMatrixToNauMatrix(primTransform);
+            m_gizmo->setBasis(transform);
+        }
     }
 }
 
@@ -51,24 +55,27 @@ void NauTransformTool::setCoordinateSpace(GizmoCoordinateSpace space)
 
 void NauTransformTool::applyDeltaToSelection(nau::math::vec3 delta)
 {
+    if (!m_container || !m_container->document()) {
+        return;
+    }
+    auto doc = m_container->document();
     for (auto selected : m_container->selection()) {
-        auto primTransform = NauUsdPrimUtils::worldPrimTransform(selected);
-        const nau::math::mat4 oldTransform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
-        const pxr::GfMatrix4d newTransform = NauUsdEditorMathUtils::nauMatrixToGfMatrix(transform(oldTransform, delta));
-        NauUsdPrimUtils::setPrimWorldTransform(selected, newTransform);
+        auto primTransform = doc->worldTransform(selected);
+        const nau::math::mat4 oldTransform = NauUsdEditorMathUtils::docMatrixToNauMatrix(primTransform);
+        const NauDocumentMat4 newTransform = NauUsdEditorMathUtils::nauMatrixToDocMatrix(transform(oldTransform, delta));
+        doc->setWorldTransform(selected, newTransform);
     }
 }
 
 void NauTransformTool::init()
 {
-    auto selection = m_container->selection();
-
-    // set gizmo pivot if there is a selected object
-    if (!selection.empty()) {
-        // get pivot from first object from selection
-        auto primTransform = NauUsdPrimUtils::worldPrimTransform(selection.back());
-        const nau::math::mat4 transform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
-        m_gizmo->activate(transform);
+    if (m_container && m_container->document()) {
+        const auto& selection = m_container->selection();
+        if (!selection.empty()) {
+            auto primTransform = m_container->document()->worldTransform(selection.back());
+            const nau::math::mat4 transform = NauUsdEditorMathUtils::docMatrixToNauMatrix(primTransform);
+            m_gizmo->activate(transform);
+        }
     }
 
     m_startedUsingCallbackId = m_gizmo->startedUsing.addCallback([this]() {
@@ -85,7 +92,7 @@ void NauTransformTool::init()
         stopUse();
     });
 
-    auto selectionChangedLambda = [this](const NauUsdPrimsSelection& selection) {
+    auto selectionChangedLambda = [this](const NauDocumentSelection& selection) {
         onSelectionChanged(selection);
     };
     m_selectionChangedCallbackId = m_container->selectionChangedDelegate.addCallback(selectionChangedLambda);
@@ -103,39 +110,54 @@ void NauTransformTool::terminate()
 void NauTransformTool::startUse()
 {
     m_originalSelectedObjectsTransform.clear();
-
+    if (!m_container || !m_container->document()) {
+        return;
+    }
+    auto doc = m_container->document();
     for (auto selected : m_container->selection()) {
-        m_originalSelectedObjectsTransform[selected.GetPrimPath().GetString()] = NauUsdPrimUtils::localPrimTransform(selected);;
+        auto valOpt = doc->property(selected, std::string(NauDocumentPropertyKeys::transform));
+        if (valOpt && std::holds_alternative<NauDocumentMat4>(*valOpt)) {
+            m_originalSelectedObjectsTransform[selected] = std::get<NauDocumentMat4>(*valOpt);
+        } else {
+            m_originalSelectedObjectsTransform[selected] = NauDocumentMat4{};
+        }
     }
 }
 
 void NauTransformTool::stopUse()
 {
+    if (!m_container || !m_container->document()) {
+        return;
+    }
+    auto doc = m_container->document();
     for (auto selected : m_container->selection()) {
-        const auto currentTransform = NauUsdPrimUtils::localPrimTransform(selected);
-        const auto originalTransform = m_originalSelectedObjectsTransform[selected.GetPrimPath().GetString()];
+        NauDocumentMat4 currentTransform{};
+        auto valOpt = doc->property(selected, std::string(NauDocumentPropertyKeys::transform));
+        if (valOpt && std::holds_alternative<NauDocumentMat4>(*valOpt)) {
+            currentTransform = std::get<NauDocumentMat4>(*valOpt);
+        }
+        const auto originalTransform = m_originalSelectedObjectsTransform[selected];
         
-        NauTransformTool::StopUsingDelegate.broadcast(selected.GetPath(), originalTransform, currentTransform);
+        NauTransformTool::StopUsingDelegate.broadcast(selected, originalTransform, currentTransform);
     }
 
     m_originalSelectedObjectsTransform.clear();
 }
 
-void NauTransformTool::onSelectionChanged(const NauUsdPrimsSelection& selection)
+void NauTransformTool::onSelectionChanged(const NauDocumentSelection& selection)
 {
     m_gizmo->deactivate();
-    if (!selection.empty()) {
-        auto primTransform = NauUsdPrimUtils::worldPrimTransform(selection.back());
-        const nau::math::mat4 transform = NauUsdEditorMathUtils::gfMatrixToNauMatrix(primTransform);
+    if (!selection.empty() && m_container && m_container->document()) {
+        auto primTransform = m_container->document()->worldTransform(selection.back());
+        const nau::math::mat4 transform = NauUsdEditorMathUtils::docMatrixToNauMatrix(primTransform);
         m_gizmo->activate(transform);
-        
     }
 }
 
 
 // ** NauTranslateTool
 
-NauTranslateTool::NauTranslateTool(NauUsdSelectionContainerPtr container)
+NauTranslateTool::NauTranslateTool(NauDocumentSelectionContainerPtr container)
     : NauTransformTool(std::make_unique<NauTranslateGizmo>(), container)
 {
 }
@@ -156,7 +178,7 @@ nau::math::mat4 NauTranslateTool::transform(const nau::math::mat4& transform, co
 
 // ** NauRotateTool
 
-NauRotateTool::NauRotateTool(NauUsdSelectionContainerPtr container)
+NauRotateTool::NauRotateTool(NauDocumentSelectionContainerPtr container)
     : NauTransformTool(std::make_unique<NauRotateGizmo>(), container)
 {
 }
@@ -201,7 +223,7 @@ nau::math::mat4 NauRotateTool::transform(const nau::math::mat4& transform, const
 
 // ** NauScaleTool
 
-NauScaleTool::NauScaleTool(NauUsdSelectionContainerPtr container)
+NauScaleTool::NauScaleTool(NauDocumentSelectionContainerPtr container)
     : NauTransformTool(std::make_unique<NauScaleGizmo>(), container)
 {
 }
