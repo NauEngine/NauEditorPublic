@@ -304,8 +304,16 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
             }
         }
     }
+    
+    
+    const pxr::TfToken typeName = proxyPrim.getPrim().GetTypeName();
 
     for (auto prop : proxyPrim.getProperties()) {
+        // Skip the colorRGBA property for the Button component
+        if (typeName == "NauGuiButton" && prop.second->getName() == pxr::TfToken("colorRGBA")) {
+            continue;
+        }
+
         // Skip invisible properties
         pxr::VtValue visibilityValue;
         if (prop.second->getMetadata(pxr::TfToken("visible"), visibilityValue)) {
