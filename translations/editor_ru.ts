@@ -297,10 +297,6 @@
         <translation>Сборка завершена успешно</translation>
     </message>
     <message>
-        <source>Build failed</source>
-        <translation>Сборка завершилась с ошибкой</translation>
-    </message>
-    <message>
         <source>None</source>
         <translation>Без действий</translation>
     </message>
@@ -311,6 +307,70 @@
     <message>
         <source>&lt;img src=&quot;:/UI/icons/compilation/warning-tri-yellow.svg&quot;&gt;Unable to publish this project for its sources out of a date.&lt;br/&gt;To recompile the sources, please restart the editor</source>
         <translation type="unfinished">&lt;img src=&quot;:/UI/icons/compilation/warning-tri-yellow.svg&quot;&gt; Невозможно опубликовать этот проект, так как его исходники устарели. Для перекомпиляции исходников, пожалуйста, перезапустите редактор</translation>
+    </message>
+    <message>
+        <source>Open build folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build failed. See Console for details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing build</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Configuring project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compiling sources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compiling assets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying binaries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Packing assets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writing package</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying resources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying configuration</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finishing build</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> — %1/%2 MiB (%3%)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> — %1/%2 files (%3%)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelling build...</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -447,7 +507,7 @@ Proceed?</source>
 <context>
     <name>NauEditorSplashScreen</name>
     <message>
-        <source>Nau Engine %1 2023-2024
+        <source>Nau Engine %1 2023-2026
 All rights reserved</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1037,6 +1097,10 @@ All rights reserved</source>
     <message>
         <source>Project %1 at %2 already exists!</source>
         <translation>Проект %1 расположенный в %2 уже существует!</translation>
+    </message>
+    <message>
+        <source>Template:</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1763,6 +1827,17 @@ All rights reserved</source>
     </message>
 </context>
 <context>
+    <name>NauUsdPrimUtils</name>
+    <message>
+        <source>VFX Asset</source>
+        <translation type="unfinished">Ресурс визуального эффекта</translation>
+    </message>
+    <message>
+        <source>VFX Instance</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>NauUsdPropertyMatrix</name>
     <message>
         <source>Position</source>
@@ -1969,10 +2044,6 @@ All rights reserved</source>
         <translation>Создать</translation>
     </message>
     <message>
-        <source>To begin animating GameObject, create an animation clip.</source>
-        <translation>Чтобы начать анимацию игрового объекта, создайте анимационный клип.</translation>
-    </message>
-    <message>
         <source>sec</source>
         <translation>сек</translation>
     </message>
@@ -2015,6 +2086,22 @@ All rights reserved</source>
     <message>
         <source>Outliner</source>
         <translation>Структура</translation>
+    </message>
+    <message>
+        <source>Select a GameObject to begin animating.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create an animation clip to begin animating this GameObject.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Material Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>VFX Instance</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

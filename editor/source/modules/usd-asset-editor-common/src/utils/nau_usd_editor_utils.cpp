@@ -98,6 +98,20 @@ bool NauUsdPrimUtils::isPrimComponent(pxr::UsdPrim prim)
     return (pxr::KindRegistry::IsComponent(kindToken) || pxr::KindRegistry::IsSubComponent(kindToken));
 }
 
+std::string NauUsdPrimUtils::displayNameForPrimType(const std::string& typeName)
+{
+    const QString type = QString::fromStdString(typeName);
+
+    if (type == QStringLiteral("VFXInstance")) {
+        return QCoreApplication::translate("NauUsdPrimUtils", "VFX Asset").toStdString();
+    }
+    if (type == QStringLiteral("NauAssetVFX")) {
+        return QCoreApplication::translate("NauUsdPrimUtils", "VFX Instance").toStdString();
+    }
+
+    return typeName;
+}
+
 PXR_NS::UsdGeomXformOp NauUsdPrimUtils::forceAddTransformOpOrder(PXR_NS::UsdGeomXformable& xformable)
 {
     PXR_NS::UsdGeomXformCache cache;
