@@ -108,8 +108,7 @@ private:
     {
         nau::scene::ObjectWeakRef<nau::scene::BillboardComponent> billboard;
         nau::Uid billboardUid;
-        // WORKAROUND(engine): true for ComponentAdapter prims whose billboard transform must
-        // be manually synced from USD because ComponentAdapter shares the parent's SceneObject.
+        // WORKAROUND(engine): ComponentAdapter shares the parent SceneObject, so transform is synced from USD.
         bool tracksPrimTransform = false;
     };
 

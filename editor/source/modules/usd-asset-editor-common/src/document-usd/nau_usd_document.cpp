@@ -945,8 +945,7 @@ void NauUsdDocument::reportPropertyChange(const PXR_NS::SdfPath& propertyPath)
 
 void NauUsdDocument::resyncSubtree(const PXR_NS::SdfPath& path)
 {
-    // Prims that are gone lose their ids; prims that are still at their paths keep them, as path-based code saw them
-    // before the document (decision D6)
+    // Drop ids for removed prims; keep ids for prims that still exist at their paths.
     std::vector<PXR_NS::SdfPath> gone;
     for (const auto& [boundPath, id] : m_idsByPath) {
         if (boundPath.HasPrefix(path) && !m_stage->GetPrimAtPath(boundPath)) {

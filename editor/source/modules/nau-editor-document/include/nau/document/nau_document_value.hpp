@@ -1,8 +1,7 @@
 ﻿// Copyright 2026 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 //
-// Property value type of the editor document interface (decision D5): a closed set of types with value semantics.
-// Backends convert to and from their own representation (VtValue in the USD backend, RuntimeValue later).
+// Property value type of the editor document interface: a closed set of value types converted by backends.
 
 #pragma once
 
@@ -108,12 +107,7 @@ struct NauDocumentMat4
 
 // ** NauDocumentAssetRef
 //
-// Reference to another asset, or to a part of it.
-// Stage 1 keeps the strings exactly as the backend stores them, so saved files don't change:
-// - asset: "uid:<asset uid>" or a path relative to the document file ("../meshes/cube.usda.nausd").
-// - subAsset: the part of the asset, a prim path inside the asset file in the USD backend ("/Root/Cube").
-//   Empty when the whole asset is referenced, which is always the case for asset-typed properties.
-// After D2/D3 (Stage 2-3) both collapse into one asset uid; sub-meshes get their own uids.
+// Reference to an asset ("uid:<uid>" or document-relative path) and an optional sub-asset path (empty for whole-asset properties).
 
 struct NauDocumentAssetRef
 {
@@ -126,8 +120,7 @@ struct NauDocumentAssetRef
 
 // ** NauDocumentValue
 //
-// Integers and floats are widened (int64_t, double). The property descriptor says how a value is stored,
-// and the backend narrows on write. Arrays and nested objects aren't covered yet; today's inspector doesn't show them either.
+// Integers and floats are widened (int64_t, double); the backend narrows them on write using the property descriptor.
 
 using NauDocumentValue = std::variant<
     bool,
@@ -148,24 +141,7 @@ using NauDocumentValue = std::variant<
 
 // ** NauDocumentValueType
 //
-// How a property is stored, which also tells clients which alternative of NauDocumentValue to expect
-// and which widget to show. Mapping from today's USD type names (nau_usd_property_factory.hpp):
-//
-//   Bool     bool              -> bool
-//   Int      int               -> int64_t
-//   Float    float             -> double
-//   Double   double            -> double
-//   String   string            -> std::string
-//   Double2  double2, texCoord2d                          -> NauDocumentVec2
-//   Double3  double3, point3d, normal3d, vector3d, texCoord3d -> NauDocumentVec3
-//   Double4  double4           -> NauDocumentVec4
-//   Int2/3/4 int2, int3, int4  -> NauDocumentIVec2/3/4
-//   Color4   color4d           -> NauDocumentColor4
-//   Matrix4  matrix4d, frame4d -> NauDocumentMat4
-//   Asset    asset             -> NauDocumentAssetRef (subAsset empty)
-//
-// Any other stored type is Unsupported: the property is listed, but has no value at the interface,
-// the same as today, where such properties get no widget.
+// Stored property type determining the active NauDocumentValue alternative. Unsupported properties have no value at the interface.
 
 enum class NauDocumentValueType
 {

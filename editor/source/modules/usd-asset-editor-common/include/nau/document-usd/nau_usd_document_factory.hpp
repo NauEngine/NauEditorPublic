@@ -13,8 +13,7 @@
 
 namespace Nau
 {
-    // Process-wide node type registry. In Stage 1 it registers creators with NauUsdPrimFactory. Types registered with
-    // the factory directly are listed too, with their type and display name only.
+    // Process-wide node type registry backed by NauUsdPrimFactory (includes types registered directly with the factory).
     NAU_USD_ASSET_EDITOR_COMMON_API NauDocumentTypeRegistryInterface& DocumentTypeRegistry();
 
     // See NauUsdDocument::open, createNew and createInMemory. Return nullptr on failure.

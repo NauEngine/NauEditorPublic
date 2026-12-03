@@ -1,7 +1,7 @@
 ﻿// Copyright 2026 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 //
-// Conversion between USD values and the editor document value type (decision D5)
+// Conversion between USD VtValue and NauDocumentValue.
 
 #pragma once
 

@@ -29,7 +29,7 @@ public:
     void unbindCurrentDocument();
     const NauDocumentPtr& currentDocument() const;
 
-    // Binds a USD document over the stage, for editors that don't have a document yet (USD migration Stage 1)
+    // Binds a USD document over the stage for editors that do not create a document directly.
     void bindCurrentScene(pxr::UsdStageRefPtr currentScene);
     void unbindCurrentScene();
 

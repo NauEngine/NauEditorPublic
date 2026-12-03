@@ -1,8 +1,7 @@
 ﻿// Copyright 2026 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 //
-// Prims and paths of the node selection, for code that still works on prims (USD migration Stage 1).
-// Removed once the outliner, inspector and editors use node ids (T1.6-T1.8).
+// Helpers bridging node-id selection to USD prims and paths for remaining prim-based callers.
 
 #pragma once
 

@@ -1,9 +1,7 @@
 ﻿// Copyright 2026 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 //
-// USD backend of the editor document interface (USD migration, Stage 1). Together with src/document-usd/ this is
-// where documents meet pxr. Only USD-side code uses this class directly: the synchronizer, tests and the asset
-// editors that keep their own stages. Editors use NauDocumentInterface and nau_usd_document_factory.hpp.
+// USD backend of NauDocumentInterface for the synchronizer, tests, and stage-based asset editors.
 
 #pragma once
 
@@ -139,7 +137,7 @@ private:
     PXR_NS::UsdStageRefPtr m_stage;
     NauDocumentNodeId m_rootId;
 
-    // Ids are assigned lazily and live for the session (decision D6)
+    // Ids are assigned lazily and live for the session.
     mutable std::unordered_map<PXR_NS::SdfPath, NauDocumentNodeId, PXR_NS::SdfPath::Hash> m_idsByPath;
     mutable std::unordered_map<NauDocumentNodeId, PXR_NS::SdfPath> m_pathsById;
 

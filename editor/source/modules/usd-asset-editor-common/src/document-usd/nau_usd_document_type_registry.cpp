@@ -12,7 +12,7 @@ namespace
 {
     // ** NauUsdDocumentTypeRegistry
     //
-    // Stage 1 adapter: node types are prim creators in NauUsdPrimFactory
+    // Registers document node types as NauUsdPrimFactory creators.
 
     class NauUsdDocumentTypeRegistry final : public NauDocumentTypeRegistryInterface
     {

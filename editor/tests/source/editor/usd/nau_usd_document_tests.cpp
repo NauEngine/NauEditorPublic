@@ -1,9 +1,7 @@
 // Copyright 2026 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 //
-// What the USD backend of the editor document does to the stage. Where a test does what an undo command does today,
-// it expects the same stage as the command's test in nau_usd_undo_commands_tests.cpp, so the commands can move onto
-// the document without changing what they author.
+// Tests for NauUsdDocument behavior and stage output parity with NauUsdSceneCommands.
 
 #include "nau_usd_document_tests.hpp"
 #include "nau_gtest_printers.hpp"

@@ -250,11 +250,8 @@ void NauUsdSceneSynchronizer::startSyncFromEditorSceneInternal(pxr::UsdStageRefP
     Nau::EditorEngine().runTaskSync(sceneCreateTask().detach());
     m_syncMode = SyncMode::FromEditor;
 
-    // WORKAROUND(engine): ComponentAdapter does not create its own SceneObject — it attaches
-    // its component directly to the parent's SceneObject. This means billboards for component
-    // prims land on the wrong SceneObject at (0,0,0). We watch USD stage changes to manually
-    // sync billboard transforms from USD prim xformOps. Remove this watcher when ComponentAdapter
-    // gains its own SceneObject or billboards become component-aware.
+    // WORKAROUND(engine): ComponentAdapter attaches to its parent SceneObject at (0,0,0),
+    // so watch USD xformOp changes to keep component billboards positioned until ComponentAdapter owns a SceneObject.
     if (m_editorCurrentScene) {
         m_stageWatcher = std::make_unique<UsdProxy::StageObjectChangedWatcher>(
             m_editorCurrentScene,
@@ -464,10 +461,6 @@ void NauUsdSceneSynchronizer::addBillboard(const pxr::SdfPath& primPath, const s
         billboardObj.setScreenPercentageSize(0.025f);
 
         const nau::Uid billboardUid = billboardObj.getUid();
-        // WORKAROUND(engine): ComponentAdapter shares the parent's SceneObject, so the billboard
-        // is attached at (0,0,0) relative to the parent rather than at the component prim's
-        // transform. We flag these billboards to manually sync their position from the USD prim's
-        // local transform. Remove when ComponentAdapter creates its own SceneObject.
         const bool tracksPrimTransform = (asComponentAdapter(adapter) != nullptr);
 
         BillboardEntry entry;
@@ -544,10 +537,7 @@ void NauUsdSceneSynchronizer::onEditorSceneObjectsChanged(const pxr::UsdNotice::
     }
 }
 
-// WORKAROUND(engine): Manually reads the USD prim's local transform and applies it to the
-// billboard component. This entire method exists because ComponentAdapter doesn't own a
-// SceneObject, so the billboard has no natural transform to inherit. Remove when
-// ComponentAdapter creates a child SceneObject for the component prim.
+// WORKAROUND(engine): Sync billboard translation from the USD prim's local transform for ComponentAdapter prims.
 void NauUsdSceneSynchronizer::updateBillboardTransform(const pxr::SdfPath& primPath) const
 {
     auto it = m_billboardsByPrim.find(primPath);

@@ -1,11 +1,7 @@
 ﻿// Copyright 2026 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 //
-// Editor document interface. The inspector, outliner, selection, undo commands, scene editor and UI editor work with
-// objects, components and properties through it instead of pxr APIs. The structure follows the engine's scene model:
-// objects form a tree, and each object owns a list of components. In Stage 1 of the USD migration the only backend is USD
-// (NauUsdAssetEditorCommon, src/document-usd/); no USD concepts (layers, composition, prim paths) appear here.
-// Design notes and the mapping of today's calls: document-interface.md (local, T1.1).
+// Backend-agnostic document interface (objects, components, and properties) following the engine scene model.
 
 #pragma once
 
@@ -23,9 +19,7 @@
 
 // ** NauDocumentNodeId
 //
-// Node identity (decision D6). The document assigns it when it first sees a node. It stays the same through rename,
-// reparent and undo/redo for the whole session, isn't written to files in Stage 1, and is never a property, so no client
-// can show or edit it. A null uid means "no node".
+// Session-only node identifier assigned lazily; preserved across rename, reparent, and undo/redo. Null uid means "no node".
 
 using NauDocumentNodeId = nau::Uid;
 
@@ -107,10 +101,7 @@ public:
 
 // ** NauDocumentNodeSnapshot
 //
-// Everything needed to bring a removed node back unchanged: its subtree with all properties and asset references,
-// the id of every node in the subtree, its parent and its position among its siblings. Immutable; copies share the data.
-// USD backend: a copy of the root layer spec in an anonymous layer and the sibling index (as NauCommandRemoveUsdPrim
-// keeps today), plus the ids of the subtree by relative path.
+// Immutable snapshot of a removed node's subtree, node ids, parent, and sibling order for undo restore.
 
 using NauDocumentNodeSnapshot = std::shared_ptr<const NauDocumentNodeSnapshotData>;
 
@@ -155,8 +146,6 @@ struct NauDocumentPropertyDescriptor
     // USD backend: `hidden` metadata, or the custom `visible = false` metadata. Hidden properties are still listed;
     // the inspector skips them.
     bool hidden = false;
-
-    // False for every property in Stage 1
     bool readOnly = false;
 };
 
@@ -184,8 +173,7 @@ struct NauDocumentNodeTypeInfo
 
 // ** NauDocumentTypeRegistryInterface
 //
-// Types nodes can be created with. Process-wide and shared by all documents, like NauUsdPrimFactory today:
-// editors register their types at startup. How clients get the registry is decided in T1.2 (probably an editor service).
+// Process-wide registry of creatable node types shared by all documents; editors register types at startup.
 
 class NauDocumentTypeRegistryInterface
 {
@@ -230,13 +218,8 @@ struct NauDocumentPropertyEvent
 
 // ** NauDocumentChanges
 //
-// One batch of changes, delivered after they're applied. Replaces NauUITranslatorProxyNotice.
-// Within a batch a node appears at most once per list, and the lists don't contradict each other: a node added and removed
-// in the same batch isn't reported, a removed node has no other entries, an added node has no moved, changed or property
-// entries. (USD backend: this is the de-duplication left as a TODO in NauUsdSceneUITranslator::recomposeEvents.)
-// Changes made outside the document, such as an asset editor writing to the same stage or a referenced asset changing,
-// are reported per node: nodes that appear are added (with new ids), nodes that disappear are removed, and nodes that are
-// still where they were keep their ids and are reported as changed.
+// Deduplicated batch of applied document changes: each node appears at most once per list, removed nodes have no other
+// entries, and added nodes have no moved/changed/property entries. External edits report added, removed, or changed nodes.
 
 struct NauDocumentChanges
 {
@@ -267,9 +250,7 @@ struct NauDocumentChanges
 
 // ** NauDocumentInterface
 //
-// An edited document: a tree of nodes with properties. Main thread only.
-// Edits made through it are not undoable by themselves; undo commands call them and keep what's needed to revert.
-// Creating, opening and closing documents is backend-specific (e.g. the USD backend opens a stage), so it isn't part of this interface.
+// Tree of nodes and properties for an open document. Main thread only; edits here are non-undoable primitives.
 
 class NauDocumentInterface
 {
@@ -377,8 +358,7 @@ using NauDocumentPtr = std::shared_ptr<NauDocumentInterface>;
 
 // ** NauDocumentChangeBatch
 //
-// Changes made while it lives are delivered as one merged NauDocumentChanges when the outermost batch ends.
-// Replaces NauUITranslatorNotificationAccumulator. Can be nested.
+// Coalesces changes while alive into a single NauDocumentChanges notification on outermost scope exit. Can be nested.
 
 class NauDocumentChangeBatch
 {
@@ -404,9 +384,7 @@ private:
 
 // ** NauDocumentChangeBlock
 //
-// Changes made while it lives are not delivered to subscribers at all; the document's own state (ids, modified flag)
-// is still updated. Replaces NauUITranslatorNotificationBlock, which the editors put around property commands so that
-// the inspector doesn't rebuild under the widget being edited. Can be nested.
+// Suppresses subscriber notifications while keeping document ids and modified state updated. Can be nested.
 
 class NauDocumentChangeBlock
 {

@@ -1,9 +1,7 @@
 // Copyright 2026 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 //
-// These tests pin down what the commands do to the scene on execute, undo and redo, so the
-// rewrite onto the editor document interface can be checked against them.
-// Changing an expectation here is a behavior change.
+// Regression tests for USD scene/selection undo commands (execute, undo, redo).
 
 #include "nau_usd_undo_commands_tests.hpp"
 #include "nau_gtest_printers.hpp"

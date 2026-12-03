@@ -1,8 +1,7 @@
 ﻿// Copyright 2024 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 //
-// Path-based constructors of the document commands (nau_document_commands.hpp), for call sites that don't use node ids
-// yet (USD migration Stage 1). They need a USD document. Remove each one when its last call site moves to node ids.
+// Path-based adapters over document commands (nau_document_commands.hpp) for remaining prim-path call sites.
 
 #pragma once
 
