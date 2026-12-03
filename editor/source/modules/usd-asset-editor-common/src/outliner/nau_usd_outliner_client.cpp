@@ -412,6 +412,7 @@ void NauUsdOutlinerClient::handleDocumentChanges(const NauDocumentChanges& chang
 
             if (auto infoOpt = m_document->nodeInfo(moved.node)) {
                 updateItemInternal(item, *infoOpt);
+                emit eventBillboardCreateRequested(infoOpt->typeName, m_document->debugPath(moved.node));
             }
         }
         if (m_selectionContainer) {

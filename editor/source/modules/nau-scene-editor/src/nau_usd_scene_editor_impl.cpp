@@ -320,12 +320,15 @@ void NauUsdSceneEditor::selectObject(QMouseEvent* event, float dpi)
         return;
     }
 
-    auto& sceneManager = nau::getServiceProvider().get<nau::scene::ISceneManagerInternal>();
-    if (auto* component = sceneManager.findComponent(objectUid)) {
-        objectUid = component->getParentObject().getUid();
+    NauDocumentNodeId nodeId = m_sceneSynchronizer->nodeFromSceneObject(objectUid);
+    if (!nodeId) {
+        auto& sceneManager = nau::getServiceProvider().get<nau::scene::ISceneManagerInternal>();
+        if (auto* component = sceneManager.findComponent(objectUid)) {
+            objectUid = component->getParentObject().getUid();
+            nodeId = m_sceneSynchronizer->nodeFromSceneObject(objectUid);
+        }
     }
 
-    NauDocumentNodeId nodeId = m_sceneSynchronizer->nodeFromSceneObject(objectUid);
     if (!nodeId) {
         NED_CRITICAL("Selection failed. Object exist in engine scene and unsyncronized with editor scene!");
         m_selectionContainer->clear();

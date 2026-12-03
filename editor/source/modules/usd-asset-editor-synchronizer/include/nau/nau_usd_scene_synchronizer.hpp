@@ -9,10 +9,18 @@
 #include "nau/document/nau_document_interface.hpp"
 #include "usd_translator/usd_translator.h"
 
+#include "nau/scene/components/billboard_component.h"
 #include "nau/scene/internal/scene_listener.h"
 #include "nau/scene/internal/scene_manager_internal.h"
 
-#include "memory"
+#include <cstdint>
+#include <memory>
+#include <unordered_map>
+
+namespace UsdProxy
+{
+    class StageObjectChangedWatcher;
+}
 
 
 // ** NauEngineSceneListener
@@ -96,6 +104,15 @@ public:
     UsdTranslator::StageTranslator* translator() const;
 
 private:
+    struct BillboardEntry
+    {
+        nau::scene::ObjectWeakRef<nau::scene::BillboardComponent> billboard;
+        nau::Uid billboardUid;
+        // WORKAROUND(engine): true for ComponentAdapter prims whose billboard transform must
+        // be manually synced from USD because ComponentAdapter shares the parent's SceneObject.
+        bool tracksPrimTransform = false;
+    };
+
     void startSyncFromEditorSceneInternal(pxr::UsdStageRefPtr editorScene);
     void stopSyncFromEditorSceneInternal();
 
@@ -104,12 +121,18 @@ private:
 
     void unloadEngineScene();
 
+    UsdTranslator::IPrimAdapter::Ptr adapterByPrimPath(const pxr::SdfPath& path) const;
+    void onEditorSceneObjectsChanged(const pxr::UsdNotice::ObjectsChanged& notice);
+    void updateBillboardTransform(const pxr::SdfPath& primPath) const;
+    void removeBillboard(const pxr::SdfPath& primPath) const;
+
 private:
     pxr::UsdStageRefPtr m_editorCurrentScene;
     std::shared_ptr<NauUsdDocument> m_document;
     nau::scene::IScene::WeakRef m_engineCurrentScene;
 
     std::shared_ptr<UsdTranslator::StageTranslator> m_sceneTranslator;
+    std::unique_ptr<UsdProxy::StageObjectChangedWatcher> m_stageWatcher;
 
     std::shared_ptr<NauEngineSceneListener> m_sceneListener;
     nau::scene::SceneListenerRegistration m_sceneListenerReg;
@@ -117,4 +140,8 @@ private:
     SyncMode m_syncMode;
 
     std::unordered_map<BillboardTypes, std::string> m_billboardIcons;
+    mutable std::unordered_map<pxr::SdfPath, BillboardEntry, pxr::SdfPath::Hash> m_billboardsByPrim;
+    mutable std::unordered_map<nau::Uid, pxr::SdfPath> m_billboardPrimByUid;
+    std::shared_ptr<bool> m_aliveToken;
+    uint64_t m_syncGeneration = 0;
 };
