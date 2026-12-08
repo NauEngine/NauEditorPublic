@@ -50,6 +50,7 @@ public:
     NauUsdPrimUtils() = delete;
 
     static bool isPrimComponent(pxr::UsdPrim prim);
+    static pxr::TfToken cameraComponentType(const pxr::UsdPrim& prim);
 
     // Type name to pass to NauUsdPrimFactory to create a prim like this one.
     // All components are typed NauComponent; the factory knows them by their engine class name (componentTypeName).

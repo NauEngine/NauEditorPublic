@@ -137,12 +137,24 @@ void NauUsdSceneEditor::postInitialize()
 
 void NauUsdSceneEditor::preTerminate()
 {
+    m_selectionContainer->selectionChangedDelegate.deleteCallback(m_cameraPreviewCallbackId);
+    // Drain camera mesh activations
+    if (m_sceneSynchronizer)
+    {
+        m_sceneSynchronizer->stopCameraVisuals();
+    }
     // Unlink viewport from container
     m_viewport->setParent(nullptr);
 }
 
 void NauUsdSceneEditor::terminate()
 {
+    if (m_sceneSynchronizer)
+    {
+        m_selectionContainer->selectionChangedDelegate.deleteCallback(m_cameraPreviewCallbackId);
+        m_sceneSynchronizer->setCameraPreviewNode({});
+        m_sceneSynchronizer->setDocument(nullptr);
+    }
     m_sceneSynchronizer.reset();
 
     nau::getServiceProvider().get<NauOutlineManager>().reset();
@@ -153,7 +165,6 @@ void NauUsdSceneEditor::terminate()
     m_uiTranslator.reset();
     m_outlinerClient->setDocument(nullptr);
     m_inspectorClient->setDocument(nullptr);
-    m_sceneSynchronizer->setDocument(nullptr);
 }
 
 bool NauUsdSceneEditor::openAsset(const std::string& assetPath)
@@ -320,7 +331,10 @@ void NauUsdSceneEditor::selectObject(QMouseEvent* event, float dpi)
         return;
     }
 
-    NauDocumentNodeId nodeId = m_sceneSynchronizer->nodeFromSceneObject(objectUid);
+    NauDocumentNodeId nodeId = m_sceneSynchronizer->nodeFromCameraMesh(objectUid);
+    if (!nodeId) {
+        nodeId = m_sceneSynchronizer->nodeFromSceneObject(objectUid);
+    }
     if (!nodeId) {
         auto& sceneManager = nau::getServiceProvider().get<nau::scene::ISceneManagerInternal>();
         if (auto* component = sceneManager.findComponent(objectUid)) {
@@ -525,6 +539,11 @@ void NauUsdSceneEditor::initViewportWidget()
 
     viewportContainer->setViewport(m_viewport, mainWindow.shortcutHub(), m_toolbar);
 
+    m_cameraPreviewCallbackId = m_selectionContainer->selectionChangedDelegate.addCallback([this](const NauDocumentSelection& selection)
+    {
+        m_sceneSynchronizer->setCameraPreviewNode(selection.empty() ? NauDocumentNodeId{} : selection.back());
+    });
+
     viewportContainer->connect(viewportContainer, &NauViewportContainerWidget::eventFocusRequested, [this]() {
         if (auto id = m_selectionContainer->lastSelected(); id) {
             m_sceneSynchronizer->focusOnObject(id);
@@ -581,6 +600,7 @@ void NauUsdSceneEditor::initViewportTools()
 
 void NauUsdSceneEditor::onSceneLoaded(pxr::UsdStageRefPtr scene, NauUsdSceneSynchronizer::SyncMode syncMode)
 {
+    m_sceneSynchronizer->setCameraPreviewNode({});
     m_selectionContainer->clear(false);
     m_uiTranslator.reset();
     m_outlinerClient->clearItems();
@@ -598,6 +618,11 @@ void NauUsdSceneEditor::onSceneLoaded(pxr::UsdStageRefPtr scene, NauUsdSceneSync
 
     if (m_sceneSyncMode == NauUsdSceneSynchronizer::SyncMode::FromEditor) {
         m_sceneSynchronizer->startSyncFromEditorScene(scene);
+        const auto& selection = m_selectionContainer->selection();
+        if (!selection.empty())
+        {
+            m_sceneSynchronizer->setCameraPreviewNode(selection.back());
+        }
     } else {
         const std::string coreScenePath = currentCoreScenePath();
         m_sceneSynchronizer->startSyncFromEngineScene(scene, coreScenePath);
@@ -606,6 +631,7 @@ void NauUsdSceneEditor::onSceneLoaded(pxr::UsdStageRefPtr scene, NauUsdSceneSync
 
 void NauUsdSceneEditor::onSceneUnloaded()
 {
+    m_sceneSynchronizer->setCameraPreviewNode({});
     m_selectionContainer->clear(false);
     m_selectionContainer->setDocument(nullptr);
     m_sceneUndoRedoSystem->unbindCurrentDocument();

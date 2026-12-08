@@ -91,6 +91,15 @@ void NauUsdSceneUtils::removeInvalidSymbolsFromPrimName(std::string& primName, c
 
 // ** NauUsdPrimUtils
 
+pxr::TfToken NauUsdPrimUtils::cameraComponentType(const pxr::UsdPrim& prim)
+{
+    static const pxr::TfToken attributeName("componentTypeName");
+    static const pxr::TfToken cameraType("nau::scene::CameraComponent");
+    const auto attribute = prim.GetAttribute(attributeName);
+    std::string type;
+    return attribute && attribute.Get(&type) && type == cameraType.GetString() ? cameraType : pxr::TfToken{};
+}
+
 bool NauUsdPrimUtils::isPrimComponent(pxr::UsdPrim prim)
 {
     pxr::TfToken kindToken;

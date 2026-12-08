@@ -16,12 +16,21 @@
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
+#include <vector>
+
+#include <EASTL/unique_ptr.h>
+
+class QObject;
 
 namespace UsdProxy
 {
     class StageObjectChangedWatcher;
 }
 
+namespace nau::editor
+{
+    class CameraVisuals;
+}
 
 // ** NauEngineSceneListener
 
@@ -89,11 +98,18 @@ public:
     void startSyncFromEditorScene(pxr::UsdStageRefPtr editorScene);
     void startSyncFromEngineScene(pxr::UsdStageRefPtr emptyEditorScene, const std::string& coreScenePath);
     void setDocument(NauDocumentPtr document);
+    void stopCameraVisuals();
+    void setCameraPreviewPrim(const pxr::UsdPrim& prim);
+    void setCameraPreviewNode(NauDocumentNodeId id);
 
     nau::scene::SceneObject::WeakRef sceneObjectByPrimPath(const pxr::SdfPath& path) const;
     nau::scene::SceneObject::WeakRef sceneObjectByNode(NauDocumentNodeId id) const;
     pxr::SdfPath primFromSceneObject(const nau::Uid& uid);
     NauDocumentNodeId nodeFromSceneObject(const nau::Uid& uid);
+    pxr::SdfPath primFromCameraMesh(const nau::Uid& uid) const;
+    NauDocumentNodeId nodeFromCameraMesh(const nau::Uid& uid) const;
+    std::vector<nau::Uid> cameraMeshUidsForPrim(const pxr::SdfPath& path) const;
+    std::vector<nau::Uid> cameraMeshUidsForNode(NauDocumentNodeId id) const;
 
     // TODO: Move to controller
     void focusOnObject(const pxr::SdfPath& primPath) const;
@@ -119,6 +135,7 @@ private:
     void stopSyncFromEngineSceneInternal();
 
     void unloadEngineScene();
+    void refreshCameraPreview();
 
     UsdTranslator::IPrimAdapter::Ptr adapterByPrimPath(const pxr::SdfPath& path) const;
     void onEditorSceneObjectsChanged(const pxr::UsdNotice::ObjectsChanged& notice);
@@ -131,7 +148,11 @@ private:
     nau::scene::IScene::WeakRef m_engineCurrentScene;
 
     std::shared_ptr<UsdTranslator::StageTranslator> m_sceneTranslator;
+    eastl::unique_ptr<nau::editor::CameraVisuals> m_cameraVisuals;
     std::unique_ptr<UsdProxy::StageObjectChangedWatcher> m_stageWatcher;
+    std::unique_ptr<UsdProxy::StageObjectChangedWatcher> m_cameraTransformWatcher;
+    std::unique_ptr<QObject> m_billboardTimerContext;
+    pxr::SdfPath m_previewSelection;
 
     std::shared_ptr<NauEngineSceneListener> m_sceneListener;
     nau::scene::SceneListenerRegistration m_sceneListenerReg;
