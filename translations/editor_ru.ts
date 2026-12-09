@@ -1830,11 +1830,11 @@ All rights reserved</source>
     <name>NauUsdPrimUtils</name>
     <message>
         <source>VFX Asset</source>
-        <translation type="unfinished">Ресурс визуального эффекта</translation>
+        <translation>Ресурс визуального эффекта</translation>
     </message>
     <message>
         <source>VFX Instance</source>
-        <translation type="unfinished"></translation>
+        <translation>Экземпляр визуального эффекта</translation>
     </message>
 </context>
 <context>
@@ -2097,10 +2097,6 @@ All rights reserved</source>
     </message>
     <message>
         <source>Material Properties</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>VFX Instance</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
