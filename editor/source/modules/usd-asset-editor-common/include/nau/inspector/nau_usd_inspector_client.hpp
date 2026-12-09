@@ -8,6 +8,7 @@
 #include "nau/nau_usd_asset_editor_common_config.hpp"
 
 #include "nau/inspector/nau_inspector.hpp"
+#include "nau/document/nau_document_interface.hpp"
 #include "nau_usd_inspector_widgets.hpp"
 #include "nau/ui-translator/nau_usd_scene_ui_translator.hpp"
 
@@ -17,6 +18,9 @@
 
 #include <QObject>
 #include <QTimer>
+#include <optional>
+#include <unordered_map>
+#include <vector>
 
 
 // ** NauUsdInspectorClient
@@ -30,7 +34,15 @@ class NAU_USD_ASSET_EDITOR_COMMON_API NauUsdInspectorClient : public QObject
 
 public:
     NauUsdInspectorClient(NauInspectorPage* inspector);
+    ~NauUsdInspectorClient() override;
 
+    void setDocument(NauDocumentPtr document);
+    NauDocumentPtr document() const { return m_document; }
+
+    void buildFromNode(NauDocumentNodeId id, bool hideAddButton = false);
+    void updateFromNode(NauDocumentNodeId id);
+
+    // Transitional USD methods
     void handleNotice(NauUITranslatorProxyNotice const& notice) override;
 
     void buildFromPrim(PXR_NS::UsdPrim prim, bool hideAddButton = false);
@@ -42,13 +54,25 @@ public:
     void updateFromPrim(PXR_NS::UsdPrim prim);
 
     void clear();
+
 signals:
+    // Document-interface signals
+    void eventNodePropertyChanged(NauDocumentNodeId id, const std::string& propName, const NauDocumentValue& value);
+    void eventNodeAssetReferenceChanged(NauDocumentNodeId id, const NauDocumentAssetRef& value);
+    void eventNodeComponentAdded(NauDocumentNodeId parentId, const std::string& typeName);
+    void eventNodeComponentRemoved(NauDocumentNodeId id);
+
+    // Transitional USD signals
     void eventPropertyChanged(const PXR_NS::SdfPath& path, const PXR_NS::TfToken propName, const PXR_NS::VtValue& value);
     void eventAssetReferenceChanged(const PXR_NS::SdfPath& path, const PXR_NS::VtValue& value);
     void eventComponentAdded(const PXR_NS::SdfPath& parentPath, const PXR_NS::TfToken typeName);
     void eventComponentRemoved(const PXR_NS::SdfPath& path);
 
 private:
+    void handleDocumentChanges(const NauDocumentChanges& changes);
+
+    void buildFromNodeInternal(NauDocumentNodeId id);
+    void buildPropertiesForNode(NauDocumentNodeId id, const std::string& typeName, bool isComponent);
 
     void buildFromPrimInternal(PXR_NS::UsdPrim prim);
 
@@ -63,6 +87,10 @@ private:
     void tick();
 
 private:
+    NauDocumentPtr m_document;
+    std::optional<NauCallbackId> m_subscriptionId;
+    NauDocumentNodeId m_currentNodeId;
+
     PXR_NS::SdfPath m_currentPrimPath;
     PXR_NS::UsdStageWeakPtr m_currentScene;
     std::vector<QTimer*> m_componentBuildTimers;

@@ -7,7 +7,7 @@
 
 // ** NauSceneEditorViewportTools
 
-NauSceneEditorViewportTools::NauSceneEditorViewportTools(NauUsdSelectionContainerPtr container)
+NauSceneEditorViewportTools::NauSceneEditorViewportTools(NauDocumentSelectionContainerPtr container)
     : m_selectionContainer(container)
     , m_coordinateSpace(GizmoCoordinateSpace::Local)
     , m_objectTools(std::make_unique<NauObjectTools>(m_selectionContainer))

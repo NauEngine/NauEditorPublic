@@ -107,6 +107,18 @@ bool NauUsdPrimUtils::isPrimComponent(pxr::UsdPrim prim)
     return (pxr::KindRegistry::IsComponent(kindToken) || pxr::KindRegistry::IsSubComponent(kindToken));
 }
 
+std::string NauUsdPrimUtils::creationTypeName(pxr::UsdPrim prim)
+{
+    if (pxr::UsdAttribute attr = prim.GetAttribute(pxr::TfToken("componentTypeName"))) {
+        std::string componentTypeName;
+        if (attr.Get(&componentTypeName) && !componentTypeName.empty()) {
+            return componentTypeName;
+        }
+    }
+
+    return prim.GetTypeName().GetString();
+}
+
 PXR_NS::UsdGeomXformOp NauUsdPrimUtils::forceAddTransformOpOrder(PXR_NS::UsdGeomXformable& xformable)
 {
     PXR_NS::UsdGeomXformCache cache;
@@ -275,6 +287,29 @@ nau::math::mat4 NauUsdEditorMathUtils::gfMatrixToNauMatrix(const pxr::GfMatrix4d
     }
 
     return resultMatrix;
+}
+
+nau::math::mat4 NauUsdEditorMathUtils::docMatrixToNauMatrix(const NauDocumentMat4& matrix)
+{
+    nau::math::mat4 resultMatrix;
+    for (int i = 0; i < 4; ++i) {
+        nau::math::vec4 resultRow(matrix.values[0 * 4 + i], matrix.values[1 * 4 + i], matrix.values[2 * 4 + i], matrix.values[3 * 4 + i]);
+        resultMatrix.setRow(i, resultRow);
+    }
+    return resultMatrix;
+}
+
+NauDocumentMat4 NauUsdEditorMathUtils::nauMatrixToDocMatrix(const nau::math::mat4& matrix)
+{
+    NauDocumentMat4 result;
+    for (int i = 0; i < 4; ++i) {
+        const nau::math::vec4 matrixRow = matrix.getRow(i);
+        result.values[0 * 4 + i] = matrixRow.getX();
+        result.values[1 * 4 + i] = matrixRow.getY();
+        result.values[2 * 4 + i] = matrixRow.getZ();
+        result.values[3 * 4 + i] = matrixRow.getW();
+    }
+    return result;
 }
 
 QMatrix3x3 NauUsdEditorMathUtils::gfMatrixToTrsComposition(const pxr::GfMatrix4d& matrix)

@@ -6,6 +6,7 @@
 #pragma once
 
 #include "nau/nau_usd_asset_editor_common_config.hpp"
+#include "nau/document/nau_document_value.hpp"
 
 #include "pxr/usd/usd/stage.h"
 #include "pxr/usd/usdGeom/xformable.h"
@@ -51,6 +52,10 @@ public:
     static bool isPrimComponent(pxr::UsdPrim prim);
     static pxr::TfToken cameraComponentType(const pxr::UsdPrim& prim);
 
+    // Type name to pass to NauUsdPrimFactory to create a prim like this one.
+    // All components are typed NauComponent; the factory knows them by their engine class name (componentTypeName).
+    static std::string creationTypeName(pxr::UsdPrim prim);
+
     // Deletes prim xFormOpOrder and creates a new one from one operation - transformOp
     static PXR_NS::UsdGeomXformOp forceAddTransformOpOrder(PXR_NS::UsdGeomXformable& xformable);
 
@@ -93,6 +98,9 @@ public:
 
     static pxr::GfMatrix4d nauMatrixToGfMatrix(const nau::math::mat4& matrix);
     static nau::math::mat4 gfMatrixToNauMatrix(const pxr::GfMatrix4d& matrix);
+
+    static nau::math::mat4 docMatrixToNauMatrix(const NauDocumentMat4& matrix);
+    static NauDocumentMat4 nauMatrixToDocMatrix(const nau::math::mat4& matrix);
 
     static QMatrix3x3 gfMatrixToTrsComposition(const pxr::GfMatrix4d& matrix);
     static pxr::GfMatrix4d trsCompositionToGfMatrix(QMatrix3x3 composition); 

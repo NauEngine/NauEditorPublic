@@ -2,13 +2,10 @@
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 
 #include "nau/nau_usd_scene_synchronizer.hpp"
-#include "nau_camera_visuals.hpp"
-#include <algorithm>
-#include "nau/io/virtual_file_system.h"
+#include "nau/document-usd/nau_usd_document.hpp"
 #include "nau_camera_transform.hpp"
-#include "usd_proxy/usd_stage_watcher.h"
-#include <QCoreApplication>
-#include <QTimer>
+#include "nau_camera_visuals.hpp"
+#include "nau/io/virtual_file_system.h"
 #include "nau/scene/scene_manager.h"
 #include "nau/scene/scene_factory.h"
 #include "nau/service/service_provider.h"
@@ -29,11 +26,29 @@
 #include "nau_log.hpp"
 
 #include "nau/scene/components/billboard_component.h"
-#include "nau/scene/scene_factory.h"
+#include "nau/viewport/nau_base_viewport_controller.hpp"
+#include "usd_proxy/usd_stage_watcher.h"
+#include "usd_translator/usd_component_adapter.h"
 #include "magic_enum/magic_enum_containers.hpp"
+
+#include <QCoreApplication>
+#include <QTimer>
+
+#include <algorithm>
+#include <vector>
 
 namespace
 {
+    // UsdTranslator is built without RTTI (/GR-), so dynamic_pointer_cast across IPrimAdapter
+    // triggers __RTDynamicCast crashes on MSVC. Dispatch via IPrimAdapter::getType() instead.
+    UsdTranslator::ComponentAdapter::Ptr asComponentAdapter(const UsdTranslator::IPrimAdapter::Ptr& adapter)
+    {
+        if (adapter && adapter->getType() == "NauComponent") {
+            return std::static_pointer_cast<UsdTranslator::ComponentAdapter>(adapter);
+        }
+        return nullptr;
+    }
+
     pxr::UsdPrim selectedCameraPrim(const pxr::UsdPrim& selection)
     {
         if (!selection || !NauUsdPrimUtils::cameraComponentType(selection).IsEmpty())
@@ -289,6 +304,7 @@ NauUsdSceneSynchronizer::NauUsdSceneSynchronizer()
     : m_billboardTimerContext(std::make_unique<QObject>())
     , m_sceneListener(nullptr)
     , m_syncMode(SyncMode::None)
+    , m_aliveToken(std::make_shared<bool>(true))
 {
     m_billboardIcons[BillboardTypes::SphereLight] = "file:/res/Images/billbords/Banner_Light_Bulb.png";
     m_billboardIcons[BillboardTypes::DirectionalLightComponent] = "file:/res/Images/billbords/Banner_Light_Direct.png";
@@ -300,6 +316,13 @@ NauUsdSceneSynchronizer::NauUsdSceneSynchronizer()
 
 NauUsdSceneSynchronizer::~NauUsdSceneSynchronizer()
 {
+    m_aliveToken.reset();
+    ++m_syncGeneration;
+    m_billboardTimerContext.reset();
+    m_cameraTransformWatcher.reset();
+    m_stageWatcher.reset();
+    m_billboardsByPrim.clear();
+    m_billboardPrimByUid.clear();
 }
 
 void NauUsdSceneSynchronizer::startSyncFromEditorScene(pxr::UsdStageRefPtr scene)
@@ -395,6 +418,16 @@ void NauUsdSceneSynchronizer::startSyncFromEditorSceneInternal(pxr::UsdStageRefP
 
     Nau::EditorEngine().runTaskSync(sceneCreateTask().detach());
     m_syncMode = SyncMode::FromEditor;
+
+    // WORKAROUND(engine): ComponentAdapter attaches to its parent SceneObject at (0,0,0),
+    // so watch USD xformOp changes to keep component billboards positioned until ComponentAdapter owns a SceneObject.
+    if (m_editorCurrentScene) {
+        m_stageWatcher = std::make_unique<UsdProxy::StageObjectChangedWatcher>(
+            m_editorCurrentScene,
+            [this](const pxr::UsdNotice::ObjectsChanged& notice) {
+                onEditorSceneObjectsChanged(notice);
+            });
+    }
 }
 
 void NauUsdSceneSynchronizer::stopCameraVisuals()
@@ -413,7 +446,12 @@ void NauUsdSceneSynchronizer::stopCameraVisuals()
 
 void NauUsdSceneSynchronizer::stopSyncFromEditorSceneInternal()
 {
+    ++m_syncGeneration;
+    m_stageWatcher.reset();
+    m_billboardsByPrim.clear();
+    m_billboardPrimByUid.clear();
     stopCameraVisuals();
+
     if (!m_engineCurrentScene) {
         return;
     }
@@ -471,6 +509,8 @@ void NauUsdSceneSynchronizer::startSyncFromEngineSceneInternal(pxr::UsdStageRefP
 
 void NauUsdSceneSynchronizer::stopSyncFromEngineSceneInternal()
 {
+    ++m_syncGeneration;
+
     if (!m_engineCurrentScene) {
         return;
     }
@@ -596,9 +636,9 @@ std::vector<nau::Uid> NauUsdSceneSynchronizer::cameraMeshUidsForPrim(const pxr::
     return result;
 }
 
-nau::scene::SceneObject::WeakRef NauUsdSceneSynchronizer::sceneObjectByPrimPath(const pxr::SdfPath& path) const
+UsdTranslator::IPrimAdapter::Ptr NauUsdSceneSynchronizer::adapterByPrimPath(const pxr::SdfPath& path) const
 {
-    if (!m_sceneTranslator) {
+    if (!m_sceneTranslator || path.IsEmpty()) {
         return nullptr;
     }
 
@@ -607,31 +647,64 @@ nau::scene::SceneObject::WeakRef NauUsdSceneSynchronizer::sceneObjectByPrimPath(
         return nullptr;
     }
 
-    std::function<nau::scene::SceneObject::WeakRef(UsdTranslator::IPrimAdapter::Ptr)> findSceneObject;
-    findSceneObject = [this, &findSceneObject, path](UsdTranslator::IPrimAdapter::Ptr adapter) {
+    std::function<UsdTranslator::IPrimAdapter::Ptr(const UsdTranslator::IPrimAdapter::Ptr&)> findAdapter;
+    findAdapter = [&findAdapter, &path](const UsdTranslator::IPrimAdapter::Ptr& adapter) -> UsdTranslator::IPrimAdapter::Ptr {
+        if (!adapter) {
+            return nullptr;
+        }
         if (path == adapter->getPrimPath()) {
-            return adapter->getSceneObject();
+            return adapter;
         }
 
-        nau::scene::SceneObject::WeakRef sceneObject = nullptr;
-        for (auto child : adapter->getChildren()) {
-            sceneObject = findSceneObject(child.second);
-            if (sceneObject) {
-                break;
+        for (const auto& child : adapter->getChildren()) {
+            if (auto found = findAdapter(child.second)) {
+                return found;
             }
         }
 
-        return sceneObject;
+        return nullptr;
     };
 
-    return findSceneObject(rootAdapter);
+    return findAdapter(rootAdapter);
+}
+
+nau::scene::SceneObject::WeakRef NauUsdSceneSynchronizer::sceneObjectByPrimPath(const pxr::SdfPath& path) const
+{
+    if (auto adapter = adapterByPrimPath(path)) {
+        return adapter->getSceneObject();
+    }
+
+    return nullptr;
 }
 
 void NauUsdSceneSynchronizer::focusOnObject(const pxr::SdfPath& primPath) const
 {
-    nau::scene::SceneObject::WeakRef object = sceneObjectByPrimPath(primPath);
-    if (object) {
-        Nau::EditorEngine().viewportManager()->mainViewport()->controller()->focusOnObject(object);
+    auto adapter = adapterByPrimPath(primPath);
+    if (!adapter) {
+        NED_ERROR("Focus operation failed");
+        return;
+    }
+
+    auto viewportManager = Nau::EditorEngine().viewportManager();
+    auto viewport = viewportManager ? viewportManager->mainViewport() : nullptr;
+    auto controller = viewport ? viewport->controller() : nullptr;
+
+    if (auto compAdapter = asComponentAdapter(adapter)) {
+        if (auto comp = compAdapter->getComponent()) {
+            if (auto* sceneComp = comp->as<nau::scene::SceneComponent*>()) {
+                if (auto editorController = std::dynamic_pointer_cast<NauBaseEditorViewportController>(controller)) {
+                    if (auto cameraController = editorController->cameraController()) {
+                        cameraController->focusOn(sceneComp->getWorldTransform().getMatrix());
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    nau::scene::SceneObject::WeakRef object = adapter->getSceneObject();
+    if (object && controller) {
+        controller->focusOnObject(object);
     } else {
         NED_ERROR("Focus operation failed");
     }
@@ -639,10 +712,9 @@ void NauUsdSceneSynchronizer::focusOnObject(const pxr::SdfPath& primPath) const
 
 void NauUsdSceneSynchronizer::addBillboard(const pxr::SdfPath& primPath, const std::string& primType) const
 {
-    std::string str = "nau::scene::";
-    auto normalizePrimType = primType;
-    if (primType.starts_with(str)) {
-        normalizePrimType = primType.substr(str.size());
+    std::string normalizePrimType = primType;
+    if (const auto sepPos = normalizePrimType.rfind("::"); sepPos != std::string::npos) {
+        normalizePrimType = normalizePrimType.substr(sepPos + 2);
     }
 
     auto type = magic_enum::enum_cast<BillboardTypes>(normalizePrimType).value_or(BillboardTypes::Unrecognized);
@@ -650,14 +722,31 @@ void NauUsdSceneSynchronizer::addBillboard(const pxr::SdfPath& primPath, const s
         return;
     }
 
-    const std::optional<pxr::UsdPrim> requestedPrim = m_syncMode == SyncMode::FromEditor
+    const std::optional<pxr::UsdPrim> requestedPrim = m_syncMode == SyncMode::FromEditor && m_editorCurrentScene
         ? std::make_optional(m_editorCurrentScene->GetPrimAtPath(primPath)) : std::nullopt;
-    QTimer::singleShot(200, m_billboardTimerContext.get(), [this, type, primPath, requestedPrim]() {
-        if (!m_cameraVisuals || (requestedPrim && !*requestedPrim)) {
+    QTimer::singleShot(200, m_billboardTimerContext.get(),
+        [this, alive = std::weak_ptr<bool>(m_aliveToken), gen = m_syncGeneration, type, primPath, requestedPrim]() {
+        if (alive.expired() || gen != m_syncGeneration || !m_sceneTranslator || !m_editorCurrentScene
+            || !m_cameraVisuals || (requestedPrim && !*requestedPrim)) {
             return;
         }
-        auto object = sceneObjectByPrimPath(primPath);
-        if (!object || object->getScene() != m_engineCurrentScene.get()) {
+
+        if (auto it = m_billboardsByPrim.find(primPath); it != m_billboardsByPrim.end()) {
+            if (it->second.billboard) {
+                return;
+            }
+            m_billboardPrimByUid.erase(it->second.billboardUid);
+            m_billboardsByPrim.erase(it);
+        }
+
+        auto adapter = adapterByPrimPath(primPath);
+        if (!adapter) {
+            return;
+        }
+
+        nau::scene::SceneObject* object = adapter->getSceneObject().get();
+        if (!object || object->getScene() != m_engineCurrentScene.get()
+            || object->getActivationState() == nau::scene::ActivationState::Deactivating) {
             return;
         }
 
@@ -666,12 +755,149 @@ void NauUsdSceneSynchronizer::addBillboard(const pxr::SdfPath& primPath, const s
         billboardObj.setTextureRef(eastl::string_view(m_billboardIcons.at(type).c_str()));
         billboardObj.setScreenPercentageSize(0.025f);
         m_cameraVisuals->trackEditorBillboard(billboardObj);
+
+        const nau::Uid billboardUid = billboardObj.getUid();
+        const bool tracksPrimTransform = (asComponentAdapter(adapter) != nullptr);
+
+        BillboardEntry entry;
+        entry.billboard = nau::scene::ObjectWeakRef<nau::scene::BillboardComponent>(billboardObj);
+        entry.billboardUid = billboardUid;
+        entry.tracksPrimTransform = tracksPrimTransform;
+
+        m_billboardsByPrim[primPath] = std::move(entry);
+        m_billboardPrimByUid[billboardUid] = primPath;
+
+        if (tracksPrimTransform) {
+            updateBillboardTransform(primPath);
+        }
+
+        NED_DEBUG("Added billboard for prim '{}' (tracksPrimTransform={})", primPath.GetString(), tracksPrimTransform);
     });
+}
+
+void NauUsdSceneSynchronizer::onEditorSceneObjectsChanged(const pxr::UsdNotice::ObjectsChanged& notice)
+{
+    if (m_billboardsByPrim.empty() || !m_editorCurrentScene || !m_sceneTranslator) {
+        return;
+    }
+
+    std::vector<pxr::SdfPath> pathsToRemove;
+    std::vector<pxr::SdfPath> pathsToUpdate;
+
+    const auto enqueueUnique = [](std::vector<pxr::SdfPath>& target, const pxr::SdfPath& path) {
+        if (std::find(target.begin(), target.end(), path) == target.end()) {
+            target.push_back(path);
+        }
+    };
+
+    for (const auto& resyncPath : notice.GetResyncedPaths()) {
+        if (resyncPath.IsPropertyPath()) {
+            const pxr::SdfPath ownerPrimPath = resyncPath.GetPrimPath();
+            if (auto it = m_billboardsByPrim.find(ownerPrimPath);
+                it != m_billboardsByPrim.end() && it->second.tracksPrimTransform
+                && resyncPath.GetName().starts_with("xformOp")) {
+                enqueueUnique(pathsToUpdate, ownerPrimPath);
+            }
+            continue;
+        }
+
+        for (const auto& [trackedPath, entry] : m_billboardsByPrim) {
+            if (!trackedPath.HasPrefix(resyncPath)) {
+                continue;
+            }
+
+            const pxr::UsdPrim prim = m_editorCurrentScene->GetPrimAtPath(trackedPath);
+            if (!prim || !prim.IsValid() || !prim.IsActive() || !entry.billboard || !entry.billboard->isOperable()) {
+                enqueueUnique(pathsToRemove, trackedPath);
+            } else if (entry.tracksPrimTransform) {
+                enqueueUnique(pathsToUpdate, trackedPath);
+            }
+        }
+    }
+
+    for (const auto& changedPath : notice.GetChangedInfoOnlyPaths()) {
+        const pxr::SdfPath primPath = changedPath.GetPrimPath();
+        if (auto it = m_billboardsByPrim.find(primPath); it != m_billboardsByPrim.end() && it->second.tracksPrimTransform) {
+            if (!changedPath.IsPropertyPath() || changedPath.GetName().starts_with("xformOp")) {
+                enqueueUnique(pathsToUpdate, primPath);
+            }
+        }
+    }
+
+    for (const auto& path : pathsToRemove) {
+        removeBillboard(path);
+    }
+
+    for (const auto& path : pathsToUpdate) {
+        updateBillboardTransform(path);
+    }
+}
+
+// WORKAROUND(engine): Sync billboard translation from the USD prim's local transform for ComponentAdapter prims.
+void NauUsdSceneSynchronizer::updateBillboardTransform(const pxr::SdfPath& primPath) const
+{
+    auto it = m_billboardsByPrim.find(primPath);
+    if (it == m_billboardsByPrim.end() || !it->second.tracksPrimTransform) {
+        return;
+    }
+
+    auto& billboard = it->second.billboard;
+    if (!billboard || !billboard->isOperable() || !m_editorCurrentScene) {
+        return;
+    }
+
+    const pxr::UsdPrim prim = m_editorCurrentScene->GetPrimAtPath(primPath);
+    if (!prim || !prim.IsValid()) {
+        return;
+    }
+
+    pxr::UsdGeomXformCache xformCache;
+    bool resetsXformStack = false;
+    const pxr::GfMatrix4d localTransform = xformCache.GetLocalTransformation(prim, &resetsXformStack);
+    const pxr::GfVec3d translation = localTransform.ExtractTranslation();
+
+    billboard->setTranslation({
+        static_cast<float>(translation[0]),
+        static_cast<float>(translation[1]),
+        static_cast<float>(translation[2])
+    });
+}
+
+void NauUsdSceneSynchronizer::removeBillboard(const pxr::SdfPath& primPath) const
+{
+    auto it = m_billboardsByPrim.find(primPath);
+    if (it == m_billboardsByPrim.end()) {
+        return;
+    }
+
+    BillboardEntry entry = it->second;
+    m_billboardPrimByUid.erase(entry.billboardUid);
+    m_billboardsByPrim.erase(it);
+
+    nau::scene::BillboardComponent* billboard = entry.billboard.get();
+    if (!billboard || !billboard->isOperable()) {
+        return;
+    }
+
+    const auto componentState = billboard->getActivationState();
+    const auto parentState = billboard->getParentObject().getActivationState();
+    if (parentState == nau::scene::ActivationState::Active
+        && (componentState == nau::scene::ActivationState::Active || componentState == nau::scene::ActivationState::Inactive)) {
+        billboard->destroy();
+    }
 }
 
 // TODO: Use fast access containers from UsdTranslator with SdfPath-Uid pair, when it will be implemented
 pxr::SdfPath NauUsdSceneSynchronizer::primFromSceneObject(const nau::Uid& uid)
 {
+    if (auto it = m_billboardPrimByUid.find(uid); it != m_billboardPrimByUid.end()) {
+        return it->second;
+    }
+
+    if (!m_sceneTranslator) {
+        return pxr::SdfPath("");
+    }
+
     auto rootAdapter = m_sceneTranslator->getRootAdapter();
     if (!rootAdapter) {
         return pxr::SdfPath("");
@@ -679,17 +905,26 @@ pxr::SdfPath NauUsdSceneSynchronizer::primFromSceneObject(const nau::Uid& uid)
 
     std::function<pxr::SdfPath(UsdTranslator::IPrimAdapter::Ptr)> findPrim;
     findPrim = [this, &findPrim, &uid](UsdTranslator::IPrimAdapter::Ptr adapter) {
-        if (!adapter || !adapter->getSceneObject()) {
+        if (!adapter) {
             return pxr::SdfPath("");
         }
 
-        const nau::Uid objUid = adapter->getSceneObject()->getUid();
-        if (uid == objUid) {
-            return adapter->getPrimPath();
+        if (!adapter->getPrimPath().IsAbsoluteRootPath()) {
+            if (auto compAdapter = asComponentAdapter(adapter)) {
+                if (!NauUsdPrimUtils::isPrimComponent(adapter->getPrim())) {
+                    if (auto comp = compAdapter->getComponent()) {
+                        if (uid == comp->getUid()) {
+                            return adapter->getPrimPath();
+                        }
+                    }
+                }
+            } else if (adapter->getSceneObject() && uid == adapter->getSceneObject()->getUid()) {
+                return adapter->getPrimPath();
+            }
         }
 
         pxr::SdfPath primPath;
-        for (auto child : adapter->getChildren()) {
+        for (const auto& child : adapter->getChildren()) {
             primPath = findPrim(child.second);
             if (!primPath.IsEmpty()) {
                 break;
@@ -700,4 +935,75 @@ pxr::SdfPath NauUsdSceneSynchronizer::primFromSceneObject(const nau::Uid& uid)
     };
 
     return findPrim(rootAdapter);
+}
+
+void NauUsdSceneSynchronizer::setDocument(NauDocumentPtr document)
+{
+    m_document = std::dynamic_pointer_cast<NauUsdDocument>(document);
+}
+
+nau::scene::SceneObject::WeakRef NauUsdSceneSynchronizer::sceneObjectByNode(NauDocumentNodeId id) const
+{
+    if (!m_document || !id) {
+        return nullptr;
+    }
+    return sceneObjectByPrimPath(m_document->pathFromNode(id));
+}
+
+NauDocumentNodeId NauUsdSceneSynchronizer::nodeFromSceneObject(const nau::Uid& uid)
+{
+    if (!m_document) {
+        return {};
+    }
+    pxr::SdfPath path = primFromSceneObject(uid);
+    if (path.IsEmpty()) {
+        return {};
+    }
+    return m_document->nodeFromPath(path);
+}
+
+void NauUsdSceneSynchronizer::focusOnObject(NauDocumentNodeId id) const
+{
+    if (!m_document || !id) {
+        return;
+    }
+    focusOnObject(m_document->pathFromNode(id));
+}
+
+void NauUsdSceneSynchronizer::addBillboard(NauDocumentNodeId id, const std::string& primType) const
+{
+    if (!m_document || !id) {
+        return;
+    }
+    addBillboard(m_document->pathFromNode(id), primType);
+}
+
+void NauUsdSceneSynchronizer::setCameraPreviewNode(NauDocumentNodeId id)
+{
+    if (!m_document || !id) {
+        setCameraPreviewPrim({});
+        return;
+    }
+    const pxr::SdfPath path = m_document->pathFromNode(id);
+    setCameraPreviewPrim(m_editorCurrentScene && !path.IsEmpty() ? m_editorCurrentScene->GetPrimAtPath(path) : pxr::UsdPrim{});
+}
+
+NauDocumentNodeId NauUsdSceneSynchronizer::nodeFromCameraMesh(const nau::Uid& uid) const
+{
+    if (!m_document) {
+        return {};
+    }
+    const pxr::SdfPath path = primFromCameraMesh(uid);
+    if (path.IsEmpty()) {
+        return {};
+    }
+    return m_document->nodeFromPath(path);
+}
+
+std::vector<nau::Uid> NauUsdSceneSynchronizer::cameraMeshUidsForNode(NauDocumentNodeId id) const
+{
+    if (!m_document || !id) {
+        return {};
+    }
+    return cameraMeshUidsForPrim(m_document->pathFromNode(id));
 }

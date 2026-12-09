@@ -10,7 +10,7 @@
 #include "nau/inspector/nau_usd_inspector_client.hpp"
 #include "nau/scene-manager/nau_usd_scene_manager.hpp"
 #include "nau/undo-redo/nau_usd_scene_undo_redo.hpp"
-#include "nau/selection/nau_usd_selection_container.hpp"
+#include "nau/selection/nau_document_selection_container.hpp"
 #include "nau/ui-translator/nau_usd_scene_ui_translator.hpp"
 #include "viewport/nau_viewport_scene_editor_tools.hpp"
 #include "viewport/nau_scene_camera_controller.hpp"
@@ -79,7 +79,7 @@ public:
     std::shared_ptr<NauOutlinerClientInterface> outlinerClient() override;
     
     // Usd scene editor overrides
-    NauUsdSelectionContainerPtr selectionContainer() const noexcept override;
+    NauDocumentSelectionContainerPtr selectionContainer() const noexcept override;
     const NauUsdSceneSynchronizer& sceneSynchronizer() const noexcept override;
     NauCameraControllerInterfacePtr sceneCameraController() const noexcept override;
 
@@ -125,8 +125,10 @@ private:
     std::vector<std::pair<std::string, std::string>> m_outlinerObjectsList;
     std::vector<std::string> m_inspectorObjectsList;
 
+    // One document per loaded scene, shared by the undo system and the selection
+    NauDocumentPtr m_document;
     NauUsdSceneUndoRedoSystemPtr m_sceneUndoRedoSystem;
-    NauUsdSelectionContainerPtr m_selectionContainer;
+    NauDocumentSelectionContainerPtr m_selectionContainer;
 
     std::unique_ptr<NauUsdSceneUITranslator> m_uiTranslator;
 

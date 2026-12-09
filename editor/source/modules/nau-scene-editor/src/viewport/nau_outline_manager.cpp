@@ -33,6 +33,41 @@ void NauOutlineManager::setColor(const nau::math::Color4& color)
     enableOutline(m_enabled);
 }
 
+void NauOutlineManager::setHighlightObjects(const std::vector<NauDocumentNodeId>& selection)
+{
+    auto& graphics = nau::getServiceProvider().get<nau::ICoreGraphics>();
+    for (auto object : m_objectList) {
+        if (!object) {
+            continue;
+        }
+        if (auto* mesh = object->findFirstComponent<nau::scene::StaticMeshComponent>()) {
+            graphics.setObjectHighlight(mesh->getUid(), false);
+        }
+    }
+    m_objectList.clear();
+    for (nau::Uid uid : m_cameraMeshUids) {
+        graphics.setObjectHighlight(uid, false);
+    }
+    m_cameraMeshUids.clear();
+    if (m_sceneEditorSynchronizer == nullptr) {
+        return;
+    }
+
+    m_objectList.reserve(selection.size());
+    for (const NauDocumentNodeId& nodeId : selection) {
+        if (nau::scene::SceneObject::WeakRef object = m_sceneEditorSynchronizer->sceneObjectByNode(nodeId)) {
+            if (auto* mesh = object->findFirstComponent<nau::scene::StaticMeshComponent>()) {
+                graphics.setObjectHighlight(mesh->getUid(), true);
+                m_objectList.emplace_back(object);
+            }
+        }
+        for (nau::Uid uid : m_sceneEditorSynchronizer->cameraMeshUidsForNode(nodeId)) {
+            graphics.setObjectHighlight(uid, true);
+            m_cameraMeshUids.push_back(uid);
+        }
+    }
+}
+
 void NauOutlineManager::setHighlightObjects(const NauUsdPrimsSelection& selection)
 {
     auto& graphics = nau::getServiceProvider().get<nau::ICoreGraphics>();
