@@ -1,4 +1,4 @@
-// Copyright 2024 N-GINN LLC. All rights reserved.
+﻿// Copyright 2024 N-GINN LLC. All rights reserved.
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 //
 // Nau editor utils for usd scene & objects
@@ -49,9 +49,6 @@ public:
     NauUsdPrimUtils() = delete;
 
     static bool isPrimComponent(pxr::UsdPrim prim);
-
-    // Converts a USD property name to a user-readable inspector label (display only, no data changes)
-    static std::string displayNameForProperty(const std::string& propertyName);
 
     // Deletes prim xFormOpOrder and creates a new one from one operation - transformOp
     static PXR_NS::UsdGeomXformOp forceAddTransformOpOrder(PXR_NS::UsdGeomXformable& xformable);
