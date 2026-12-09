@@ -23,6 +23,33 @@
 // ** Helper functions
 namespace
 {
+    constexpr char VFX_INSTANCE_TYPE[] = "VFXInstance";
+
+    std::string displayNameForVfxProperty(const std::string& propertyName)
+    {
+        QString name = QString::fromStdString(propertyName);
+
+        for (const QString& canonicalName : {QStringLiteral("radiusMin"), QStringLiteral("radiusMax")})
+        {
+            if (name.compare(canonicalName, Qt::CaseInsensitive) == 0)
+            {
+                return canonicalName.toStdString();
+            }
+        }
+
+        for (const QString& prefix : {QStringLiteral("fxForceField"), QStringLiteral("fxWind")})
+        {
+            if (name.size() > prefix.size() && name.startsWith(prefix, Qt::CaseInsensitive))
+            {
+                name = name.mid(prefix.size());
+                break;
+            }
+        }
+
+        name.replace(QStringLiteral("fxInit"), QStringLiteral("Init"), Qt::CaseInsensitive);
+        return name.toStdString();
+    }
+
     // Capitalizes the first character of a string if not-empty
     std::string GetCapitalizedName(const std::string &str)
     {
@@ -145,7 +172,7 @@ void NauUsdInspectorClient::buildFromPrimInternal(PXR_NS::UsdPrim prim)
         "AudioComponentEmitter",
         "AudioComponentListener",
         "Mesh",
-        "VFXInstance",
+        VFX_INSTANCE_TYPE,
         "SphereLight",
         "Xform",
         "nau::SkinnedMeshComponent",
@@ -400,7 +427,7 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
         //    val = pxr::SdfAssetPath(proxyPrim.getPrim().GetStage()->GetRootLayer()->ComputeAbsolutePath(assetPath));
         //}
 
-        auto propertyWidget = createPropertyWidget(proxyPrim.getPrim().GetPath(), val, usdType, valueNamespace, propertyName);
+        auto propertyWidget = createPropertyWidget(proxyPrim.getPrim().GetPath(), val, usdType, valueNamespace, propertyName, typeName == VFX_INSTANCE_TYPE);
 
         if (propertyWidget) {
             if (!componentSpoiler)
@@ -484,12 +511,14 @@ void NauUsdInspectorClient::clear()
     stopComponentBuildTimers();
 }
 
-NauUsdPropertyAbstract* NauUsdInspectorClient::createPropertyWidget(const PXR_NS::SdfPath& primPath, const PXR_NS::VtValue& value, const std::string& rawTypeName, const std::string& metaInfo, PXR_NS::TfToken propertyName)
+NauUsdPropertyAbstract* NauUsdInspectorClient::createPropertyWidget(const PXR_NS::SdfPath& primPath, const PXR_NS::VtValue& value, const std::string& rawTypeName, const std::string& metaInfo, PXR_NS::TfToken propertyName, bool isVfxProperty)
 {
     // TODO: Get type from val (VtValue)
     auto typeName = rawTypeName;
 
-    auto propertyWidget = NauUsdPropertyFactory::createPropertyWidget(typeName, propertyName.GetString(), metaInfo);
+    const std::string& name = propertyName.GetString();
+    const std::string displayName = isVfxProperty ? displayNameForVfxProperty(name) : name;
+    auto propertyWidget = NauUsdPropertyFactory::createPropertyWidget(typeName, displayName, metaInfo);
 
     if (propertyWidget != nullptr) {
 
