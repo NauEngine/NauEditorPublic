@@ -6,10 +6,16 @@
 
 #include "nau/assets/asset_db.h"
 #include "nau/app/nau_editor_services.hpp"
+#include "nau_log.hpp"
+
+#include <string_view>
 
 
 namespace
 {
+    // Keep in sync with the kind written by the VFX asset compiler.
+    constexpr char VFX_ASSET_KIND[] = "VFX";
+
     // The key matches the vfxAssetPath component field attribute name
     bool vfxAssetRegResult = NauUsdPropertyFactory::addPropertyWidgetCreator("vfxAssetPath",
         NauInspectorVFXAssetSelector::Create);
@@ -41,9 +47,16 @@ NauUsdPropertyAbstract* NauInspectorVFXAssetSelector::Create(const std::string&,
 
 PXR_NS::VtValue NauInspectorVFXAssetSelector::getValue()
 {
+    const nau::Uid uid = m_comboBox->getCurrentUid();
+    if (!uid)
+    {
+        NED_DEBUG("No VFX asset selected in the inspector");
+        return PXR_NS::VtValue(std::string{});
+    }
+
     // The component expects a db-relative path (e.g. "0/<uid>.nvfx")
     const auto& assetDb = nau::getServiceProvider().get<nau::IAssetDB>();
-    const auto meta = assetDb.findAssetMetaInfoByUid(m_comboBox->getCurrentUid());
+    const auto meta = assetDb.findAssetMetaInfoByUid(uid);
 
     return PXR_NS::VtValue(std::string(meta.dbPath.c_str()));
 }
@@ -58,10 +71,11 @@ void NauInspectorVFXAssetSelector::setValueInternal(const PXR_NS::VtValue& value
 
     const auto& assetDb = nau::getServiceProvider().get<nau::IAssetDB>();
 
-    // Kind string must match the one written by the VFX asset compiler
-    const auto assets = assetDb.findAssetMetaInfoByKind("VFX");
+    const auto assets = assetDb.findAssetMetaInfoByKind(VFX_ASSET_KIND);
     for (const auto& asset : assets) {
-        if (asset.dbPath == dbPath.c_str()) {
+        const std::string_view assetDbPath(asset.dbPath.data(), asset.dbPath.size());
+        if (assetDbPath == dbPath)
+        {
             m_comboBox->setText(QString(asset.sourcePath.c_str()));
             m_comboBox->setCurrentData(asset.uid, "/Asset");
             return;

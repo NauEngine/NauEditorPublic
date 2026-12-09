@@ -21,6 +21,9 @@
 // ** Helper functions
 namespace
 {
+    constexpr char VFX_COMPONENT_TYPE_NAME[] = "nau::vfx::VFXComponent";
+    constexpr char VFX_COMPONENT_DISPLAY_NAME[] = "VFXComponent";
+
     // Capitalizes the first character of a string if not-empty
     std::string GetCapitalizedName(const std::string &str)
     {
@@ -207,8 +210,9 @@ void NauUsdInspectorClient::buildFromPrimInternal(PXR_NS::UsdPrim prim)
         }
 
         // Show VFX components under their own name instead of the generic prim type
-        if (realType == "nau::vfx::VFXComponent") {
-            componentName = "VFXComponent";
+        if (realType == VFX_COMPONENT_TYPE_NAME)
+        {
+            componentName = VFX_COMPONENT_DISPLAY_NAME;
         }
 
         NED_DEBUG("Inspector component: usdType='{}' componentTypeName='{}' displayName='{}'",
