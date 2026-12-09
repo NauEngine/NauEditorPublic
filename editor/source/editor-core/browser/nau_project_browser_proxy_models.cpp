@@ -125,39 +125,25 @@ bool NauProjectFileSystemProxyModel::setData(const QModelIndex& index, const QVa
                 // meta files, so this is the primary rename path for source assets.
                 const QString newFilePath = QFileInfo{oldFilePath}.dir().absoluteFilePath(newName);
                 const QString newSourcePath = QString(newFilePath).chopped(metaExtension.size());
-                if (newFilePath != oldFilePath && !QFile::exists(newFilePath) && !QFile::exists(newSourcePath) &&
-                    Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>().renamePairedAsset(
-                        oldFilePath.toStdString(), newFilePath.toStdString()))
+                const QString oldSourcePath = QString(oldFilePath).chopped(metaExtension.size());
+                if (QFile::exists(oldSourcePath))
                 {
-                    return true;
+                    return newFilePath == oldFilePath ||
+                        (newFilePath.endsWith(metaExtension) && !QFile::exists(newFilePath) && !QFile::exists(newSourcePath) &&
+                            Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>().renamePairedAsset(
+                                oldFilePath.toStdString(), newFilePath.toStdString()));
                 }
-                // Fall through to the plain rename if the asset pair could not be renamed.
             } else {
-                // Renaming a source file: rename the asset meta file alongside. The import pipeline
-                // derives the meta path from the source file name, so a renamed source would otherwise
-                // get a freshly generated meta (with a new uid) on the next import, duplicating the asset.
                 const QString oldMetaPath = oldFilePath + metaExtension;
-                const QString newMetaPath = QFileInfo{oldFilePath}.dir().absoluteFilePath(newName + metaExtension);
-
-                bool metaRenamed = false;
-                if (QFile::exists(oldMetaPath) && newMetaPath != oldMetaPath) {
-                    if (QFile::exists(newMetaPath)) {
-                        NED_WARNING("Asset meta file {} already exists, the source is renamed without its meta",
-                            newMetaPath.toUtf8().constData());
-                    } else if (QFile::rename(oldMetaPath, newMetaPath)) {
-                        metaRenamed = true;
-                    } else {
-                        NED_ERROR("Failed to rename the asset meta file {} to {}", oldMetaPath.toUtf8().constData(),
-                            newMetaPath.toUtf8().constData());
-                    }
+                if (QFile::exists(oldMetaPath))
+                {
+                    const QString newSourcePath = QFileInfo{oldFilePath}.dir().absoluteFilePath(newName);
+                    const QString newMetaPath = newSourcePath + metaExtension;
+                    return newSourcePath == oldFilePath ||
+                        (!QFile::exists(newMetaPath) && !QFile::exists(newSourcePath) &&
+                            Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>().renamePairedAsset(
+                                oldMetaPath.toStdString(), newMetaPath.toStdString()));
                 }
-
-                // Renaming a file doesn't lead to QTBUG-33720. So we can forward to the default implementation.
-                const bool renamed = QSortFilterProxyModel::setData(index, value, role);
-                if (!renamed && metaRenamed) {
-                    QFile::rename(newMetaPath, oldMetaPath);
-                }
-                return renamed;
             }
 
             return QSortFilterProxyModel::setData(index, value, role);

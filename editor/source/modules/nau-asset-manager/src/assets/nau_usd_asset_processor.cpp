@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 #include <pxr/usd/ar/defineResolver.h>
 #include <pxr/usd/usd/stage.h>
@@ -172,11 +173,23 @@ namespace
         return sourceAbsolutePath;
     }
 
+    std::string replaceSourceFileName(const std::string& authoredPath, const std::string& oldFileName, const std::string& newFileName)
+    {
+        const size_t separator = authoredPath.find_last_of("/\\");
+        const size_t fileNameStart = separator == std::string::npos ? 0 : separator + 1;
+        if (authoredPath.compare(fileNameStart, std::string::npos, oldFileName) != 0)
+        {
+            return {};
+        }
+
+        return authoredPath.substr(0, fileNameStart) + newFileName;
+    }
+
     // Rewrites all references to a source file (asset path attributes and payloads) inside a meta stage.
     bool rewriteSourceReferences(const pxr::UsdStageRefPtr& stage, const std::string& oldFileName, const std::string& newFileName)
     {
         bool changed = false;
-        for (const pxr::UsdPrim& prim : stage->Traverse())
+        for (const pxr::UsdPrim& prim : stage->TraverseAll())
         {
             for (const pxr::UsdAttribute& attr : prim.GetAttributes())
             {
@@ -186,9 +199,18 @@ namespace
                 }
 
                 pxr::SdfAssetPath assetPath;
-                if (attr.Get(&assetPath) && assetPath.GetAssetPath() == oldFileName)
+                if (!attr.Get(&assetPath))
                 {
-                    attr.Set(pxr::SdfAssetPath(newFileName));
+                    continue;
+                }
+
+                const std::string newPath = replaceSourceFileName(assetPath.GetAssetPath(), oldFileName, newFileName);
+                if (!newPath.empty())
+                {
+                    if (!attr.Set(pxr::SdfAssetPath(newPath)))
+                    {
+                        return false;
+                    }
                     changed = true;
                 }
             }
@@ -199,13 +221,14 @@ namespace
                 continue;
             }
 
-            const pxr::SdfPayloadVector payloadList = primSpec->GetPayloadList().GetAddedOrExplicitItems();
+            const pxr::SdfPayloadVector payloadList = primSpec->GetPayloadList().GetAppliedItems();
             for (const pxr::SdfPayload& payload : payloadList)
             {
-                if (payload.GetAssetPath() == oldFileName)
+                const std::string newPath = replaceSourceFileName(payload.GetAssetPath(), oldFileName, newFileName);
+                if (!newPath.empty())
                 {
-                    primSpec->GetPayloadList().Remove(payload);
-                    primSpec->GetPayloadList().Add(pxr::SdfPayload(newFileName, payload.GetPrimPath(), payload.GetLayerOffset()));
+                    primSpec->GetPayloadList().ReplaceItemEdits(payload,
+                        pxr::SdfPayload(newPath, payload.GetPrimPath(), payload.GetLayerOffset()));
                     changed = true;
                 }
             }
@@ -275,15 +298,14 @@ bool NauUsdAssetProcessor::ensureUniqueUid(const std::filesystem::path& assetPat
         nau::IAssetDB& assetDb = nau::getServiceProvider().get<nau::IAssetDB>();
         const bool isMaterial = createTypeResolver()->resolve(assetPath.string().c_str()).type == NauEditorFileType::Material;
 
-        bool renamedOrMoved = false;
-        std::optional<nau::Uid> movedUid;
-        std::vector<pxr::UsdPrim> movedUidPrims;
+        std::vector<std::pair<nau::Uid, pxr::UsdPrim>> movedUidPrims;
         std::vector<pxr::UsdPrim> copiedUidPrims;
 
-        for (const pxr::UsdPrim& prim : stage->Traverse())
+        // Inspect locally authored UID attributes even on unloaded payload prims.
+        for (const pxr::UsdPrim& prim : stage->TraverseAll())
         {
             const pxr::UsdAttribute uidAttr = prim.GetAttribute(pxr::TfToken("uid"));
-            if (!uidAttr)
+            if (!uidAttr || !stage->GetRootLayer()->GetAttributeAtPath(uidAttr.GetPath()))
             {
                 continue;
             }
@@ -325,9 +347,7 @@ bool NauUsdAssetProcessor::ensureUniqueUid(const std::filesystem::path& assetPat
             {
                 // The asset was renamed or moved: the uid is kept, but the asset must be reimported to update
                 // the path stored in the asset database.
-                renamedOrMoved = true;
-                movedUid = *parsedUid;
-                movedUidPrims.push_back(prim);
+                movedUidPrims.emplace_back(*parsedUid, prim);
                 continue;
             }
 
@@ -345,7 +365,7 @@ bool NauUsdAssetProcessor::ensureUniqueUid(const std::filesystem::path& assetPat
             }
         }
 
-        if (renamedOrMoved)
+        if (!movedUidPrims.empty())
         {
             // Renaming keeps the file modification time, so the import job would treat the asset as up to date
             // and keep the old path in the asset database. Touch the files the import job checks to make the
@@ -355,23 +375,26 @@ bool NauUsdAssetProcessor::ensureUniqueUid(const std::filesystem::path& assetPat
                 return false;
             }
 
-            const std::string sourcePath = dirtyCheckSourcePath(assetPath, assetDb, *movedUid);
-            if (sourcePath != assetPath.string())
+            for (const auto& movedAsset : movedUidPrims)
             {
-                if (sourcePath.empty())
+                const std::string sourcePath = dirtyCheckSourcePath(assetPath, assetDb, movedAsset.first);
+                if (sourcePath != assetPath.string())
                 {
-                    NED_WARNING("Source file of the renamed asset {} was not found, the asset database will keep the old source path", assetPath.string());
-                }
-                else
-                {
-                    std::error_code ec;
-                    if (!std::filesystem::exists(sourcePath, ec) || ec)
+                    if (sourcePath.empty())
                     {
-                        NED_WARNING("Source file {} of the renamed asset {} was not found, the asset database will keep the old source path", sourcePath, assetPath.string());
+                        NED_WARNING("Source file of the renamed asset {} was not found, the asset database will keep the old source path", assetPath.string());
                     }
-                    else if (!touchFile(sourcePath))
+                    else
                     {
-                        return false;
+                        std::error_code ec;
+                        if (!std::filesystem::exists(sourcePath, ec) || ec)
+                        {
+                            NED_WARNING("Source file {} of the renamed asset {} was not found, the asset database will keep the old source path", sourcePath, assetPath.string());
+                        }
+                        else if (!touchFile(sourcePath))
+                        {
+                            return false;
+                        }
                     }
                 }
             }
@@ -379,11 +402,13 @@ bool NauUsdAssetProcessor::ensureUniqueUid(const std::filesystem::path& assetPat
 
         // A renamed or moved material keeps its uid, but its prim is renamed after the new file,
         // so material references in mesh settings keep displaying the actual material name.
-        if (renamedOrMoved && isMaterial)
+        if (!movedUidPrims.empty() && isMaterial)
         {
-            for (const pxr::UsdPrim& prim : movedUidPrims)
+            for (auto movedAsset = movedUidPrims.rbegin(); movedAsset != movedUidPrims.rend(); ++movedAsset)
             {
-                if (!renameAssetPrim(stage, prim, materialPrimName(assetPath)))
+                const auto& [uid, prim] = *movedAsset;
+                const std::string uidSuffix = movedUidPrims.size() > 1 ? std::string(nau::toString(uid).c_str()).substr(0, 8) : std::string();
+                if (!renameAssetPrim(stage, prim, materialPrimName(assetPath, uidSuffix)))
                 {
                     return false;
                 }
@@ -415,7 +440,7 @@ bool NauUsdAssetProcessor::ensureUniqueUid(const std::filesystem::path& assetPat
             }
         }
 
-        if (!copiedUidPrims.empty() || (renamedOrMoved && isMaterial))
+        if (!copiedUidPrims.empty() || (!movedUidPrims.empty() && isMaterial))
         {
             if (!stage->GetRootLayer()->Save())
             {
@@ -502,7 +527,8 @@ bool NauUsdAssetProcessor::duplicatePairedAsset(const std::filesystem::path& ass
 
     // Export the meta with the source references rebound to the new source file, so the copy is an
     // independent asset. The copy keeps the original uid: ensureUniqueUid replaces it on import.
-    auto stage = pxr::UsdStage::Open(assetMetaPath.string(), pxr::UsdStage::LoadNone);
+    const auto copyLayer = pxr::SdfLayer::OpenAsAnonymous(assetMetaPath.string());
+    const auto stage = copyLayer ? pxr::UsdStage::Open(copyLayer, pxr::UsdStage::LoadNone) : pxr::UsdStageRefPtr{};
     if (!stage || !rewriteSourceReferences(stage, oldFileName, newFileName) ||
         !stage->GetRootLayer()->Export(newAssetMetaPath.string()))
     {
