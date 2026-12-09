@@ -375,8 +375,8 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
         //}
 
         const bool staticMeshMotion = typeName == "RigidBodyMesh" && propertyName.GetString() == "isStatic";
-        if (staticMeshMotion) {
-            val = pxr::VtValue(true);
+        if (staticMeshMotion && !val.IsHolding<bool>()) {
+            continue;
         }
         auto propertyWidget = createPropertyWidget(proxyPrim.getPrim().GetPath(), val, usdType, valueNamespace, propertyName);
 
