@@ -6,7 +6,7 @@
 #include "nau/utils/nau_usd_editor_utils.hpp"
 #include "baseWidgets/nau_static_text_label.hpp"
 
-
+#include "nau/NauPhysicsSchema/tokens.h"
 #include "pxr/usd/usdGeom/tokens.h"
 #include "pxr/usd/sdf/listEditorProxy.h"
 #include <pxr/usd/usdGeom/xformCache.h>
@@ -54,7 +54,7 @@ void NauUsdInspectorClient::handleNotice(NauUITranslatorProxyNotice const& notic
 
     // Undo and redo edit USD directly. Update the matching component's model picker on the UI thread.
     auto refreshModel = [this, stage = notice.stage()](const pxr::SdfPath& path) {
-        if (!path.IsPropertyPath() || path.GetName() != "Model:mesh" || !path.HasPrefix(m_currentPrimPath)) {
+        if (!path.IsPropertyPath() || path.GetNameToken() != pxr::PhysicsTokens->modelMesh || !path.HasPrefix(m_currentPrimPath)) {
             return;
         }
         QTimer::singleShot(0, this, [this, stage, path] {
@@ -374,7 +374,7 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
         //    val = pxr::SdfAssetPath(proxyPrim.getPrim().GetStage()->GetRootLayer()->ComputeAbsolutePath(assetPath));
         //}
 
-        const bool staticMeshMotion = typeName == "RigidBodyMesh" && propertyName.GetString() == "isStatic";
+        const bool staticMeshMotion = typeName == pxr::PhysicsTokens->RigidBodyMesh.GetString() && propertyName == pxr::PhysicsTokens->isStatic;
         if (staticMeshMotion && !val.IsHolding<bool>()) {
             continue;
         }
