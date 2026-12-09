@@ -139,7 +139,7 @@ void NauUsdInspectorClient::buildFromPrimInternal(PXR_NS::UsdPrim prim)
     } 
 
     // Add header
-    auto header = m_inspector->addHeader(displayName, typeName, m_hideAddButton);
+    auto header = m_inspector->addHeader(displayName, NauUsdPrimUtils::displayNameForPrimType(typeName), m_hideAddButton);
 
     std::vector<std::string> excludeList = {
         "AudioComponentEmitter",
@@ -189,7 +189,7 @@ void NauUsdInspectorClient::buildFromPrimInternal(PXR_NS::UsdPrim prim)
     buildTransformProperty(prim, transformTokens);
     
     // Build other prim properties
-    buildProperties(prim, typeName, transformTokens);
+    buildProperties(prim, NauUsdPrimUtils::displayNameForPrimType(typeName), transformTokens);
 
     // Build prim components properties
     for (auto component : prim.GetAllChildren()) {
