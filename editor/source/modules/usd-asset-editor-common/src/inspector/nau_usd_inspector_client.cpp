@@ -4,8 +4,9 @@
 #include "nau/inspector/nau_usd_inspector_client.hpp"
 #include "nau/inspector/nau_usd_property_factory.hpp"
 #include "nau/utils/nau_usd_editor_utils.hpp"
+#include "baseWidgets/nau_static_text_label.hpp"
 
-
+#include "nau/NauPhysicsSchema/tokens.h"
 #include "pxr/usd/usdGeom/tokens.h"
 #include "pxr/usd/sdf/listEditorProxy.h"
 #include <pxr/usd/usdGeom/xformCache.h>
@@ -51,6 +52,34 @@ void NauUsdInspectorClient::handleNotice(NauUITranslatorProxyNotice const& notic
         return;
     }
 
+    // Undo and redo edit USD directly. Update the matching component's model picker on the UI thread.
+    auto refreshModel = [this, stage = notice.stage()](const pxr::SdfPath& path) {
+        if (!path.IsPropertyPath() || path.GetNameToken() != pxr::PhysicsTokens->modelMesh || !path.HasPrefix(m_currentPrimPath)) {
+            return;
+        }
+        QTimer::singleShot(0, this, [this, stage, path] {
+            if (!stage || stage != m_currentScene) {
+                return;
+            }
+            auto widget = m_propertyMap.find(path.GetString());
+            if (widget == m_propertyMap.end() || !widget->second) {
+                return;
+            }
+            auto attribute = stage->GetAttributeAtPath(path);
+            pxr::SdfAssetPath model;
+            if (attribute && attribute.Get(&model)) {
+                QSignalBlocker blocker(widget->second);
+                widget->second->setValue(model);
+            }
+        });
+    };
+    for (const auto& path : notice.resyncedPaths()) {
+        refreshModel(path);
+    }
+    for (const auto& path : notice.infoChanges()) {
+        refreshModel(path);
+    }
+
     // TODO: Refactor inspector update
     bool needClear = false;
 
@@ -89,6 +118,8 @@ void NauUsdInspectorClient::handleNotice(NauUITranslatorProxyNotice const& notic
 
 void NauUsdInspectorClient::buildFromMaterial(PXR_NS::UsdPrim prim)
 {
+    stopComponentBuildTimers();
+    m_propertyMap.clear();
     m_inspector->clear();
     m_inspector->mainLayout()->addStretch(1);
 
@@ -118,6 +149,8 @@ void NauUsdInspectorClient::buildFromPrim(PXR_NS::UsdPrim prim, bool hideAddButt
 
 void NauUsdInspectorClient::buildFromPrimInternal(PXR_NS::UsdPrim prim)
 {
+    stopComponentBuildTimers();
+    m_propertyMap.clear();
     m_inspector->clear();
     m_inspector->mainLayout()->addStretch(1);
 
@@ -341,6 +374,10 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
         //    val = pxr::SdfAssetPath(proxyPrim.getPrim().GetStage()->GetRootLayer()->ComputeAbsolutePath(assetPath));
         //}
 
+        const bool staticMeshMotion = typeName == pxr::PhysicsTokens->RigidBodyMesh.GetString() && propertyName == pxr::PhysicsTokens->isStatic;
+        if (staticMeshMotion && !val.IsHolding<bool>()) {
+            continue;
+        }
         auto propertyWidget = createPropertyWidget(proxyPrim.getPrim().GetPath(), val, usdType, valueNamespace, propertyName);
 
         if (propertyWidget) {
@@ -350,6 +387,10 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
                 componentSpoiler = m_inspector->addComponent(capitalizedName);
             }
             componentSpoiler->addWidget(propertyWidget);
+            if (staticMeshMotion) {
+                propertyWidget->setEnabled(false);
+                componentSpoiler->addWidget(new NauStaticTextLabel(tr("Static bodies only")));
+            }
         }
     }
 
@@ -379,7 +420,7 @@ void NauUsdInspectorClient::updateFromPrim(PXR_NS::UsdPrim prim)
     // TODO: Update all properties
     if (!m_needRebuild && m_needUpdate) {
         auto transformOpToken = pxr::UsdGeomXformOp::GetOpName(pxr::UsdGeomXformOp::TypeTransform);
-        if (auto transformProperty = m_propertyMap.find(transformOpToken.GetString()); transformProperty != m_propertyMap.end()) {
+        if (auto transformProperty = m_propertyMap.find(prim.GetPath().AppendProperty(transformOpToken).GetString()); transformProperty != m_propertyMap.end()) {
             const auto transformWidget = transformProperty->second;
             if (!transformWidget) {
                 return;
@@ -441,7 +482,7 @@ NauUsdPropertyAbstract* NauUsdInspectorClient::createPropertyWidget(const PXR_NS
             emit eventPropertyChanged(primPath, pxr::TfToken(propertyName), propertyWidget->getValue());
         });
 
-        m_propertyMap[propertyName.GetString()] = propertyWidget;
+        m_propertyMap[primPath.AppendProperty(propertyName).GetString()] = propertyWidget;
     }
 
     return propertyWidget;

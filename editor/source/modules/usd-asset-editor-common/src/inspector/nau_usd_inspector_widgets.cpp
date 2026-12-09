@@ -797,6 +797,8 @@ void NauAssetProperty::setValueInternal(const PXR_NS::VtValue& value)
     NED_ASSERT(value.IsHolding<PXR_NS::SdfAssetPath>());
     auto assetVal = value.Get<PXR_NS::SdfAssetPath>();
 
+    m_comboBox->setText({});
+    m_comboBox->setCurrentData({}, {});
     if (assetVal.GetAssetPath() == "") {
         return;
     }

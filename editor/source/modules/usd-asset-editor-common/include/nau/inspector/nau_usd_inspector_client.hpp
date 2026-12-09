@@ -16,6 +16,7 @@
 #include "pxr/usd/usd/prim.h"
 
 #include <QObject>
+#include <QPointer>
 #include <QTimer>
 
 
@@ -26,7 +27,7 @@ class NAU_USD_ASSET_EDITOR_COMMON_API NauUsdInspectorClient : public QObject
 {
     Q_OBJECT
 
-    using NauPropertyMap = std::unordered_map<std::string, NauUsdPropertyAbstract*>;
+    using NauPropertyMap = std::unordered_map<std::string, QPointer<NauUsdPropertyAbstract>>;
 
 public:
     NauUsdInspectorClient(NauInspectorPage* inspector);
