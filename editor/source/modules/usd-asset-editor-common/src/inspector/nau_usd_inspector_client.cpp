@@ -24,6 +24,8 @@
 // ** Helper functions
 namespace
 {
+    constexpr char VFX_COMPONENT_TYPE_NAME[] = "nau::vfx::VFXComponent";
+    constexpr char VFX_COMPONENT_DISPLAY_NAME[] = "VFXComponent";
     constexpr char VFX_INSTANCE_TYPE[] = "VFXInstance";
 
     std::string displayNameForVfxProperty(const std::string& propertyName)
@@ -235,6 +237,13 @@ void NauUsdInspectorClient::buildFromPrimInternal(PXR_NS::UsdPrim prim)
         if (auto attr = component.GetAttribute(pxr::TfToken("componentTypeName"))) {
             attr.Get(&realType);
         }
+
+        // Show VFX components under their own name instead of the generic prim type
+        if (realType == VFX_COMPONENT_TYPE_NAME)
+        {
+            componentName = VFX_COMPONENT_DISPLAY_NAME;
+        }
+
         NED_DEBUG("Inspector component: usdType='{}' componentTypeName='{}' displayName='{}'",
             componentName, realType, component.GetDisplayName());
 
@@ -425,6 +434,10 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
         }
 
         if (propertyName.GetString() == "PhysicsMaterial:material") {
+            usdType = prop.second->getName().GetString();
+        }
+
+        if (propertyName.GetString() == "vfxAssetPath") {
             usdType = prop.second->getName().GetString();
         }
 
