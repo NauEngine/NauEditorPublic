@@ -49,6 +49,10 @@ public:
     // Reads asset meta file and gets source path info from it
     virtual std::string sourcePathFromAssetFile(const std::string& assetPath) = 0;
 
+    // Returns the source path as written in the meta file, even if the source is missing.
+    // Empty means no source (e.g. materials).
+    virtual std::string assetSourceFile(const std::string& metaFilePath) = 0;
+
     virtual std::string_view assetFileFilter() const = 0;
     virtual std::string_view assetFileExtension() const = 0;
 

@@ -6,20 +6,164 @@
 #include "nau_widget_utility.hpp"
 #include "nau_log.hpp"
 
-#include "nau/assets/nau_asset_manager.hpp"
-#include "nau/nau_editor_plugin_manager.hpp"
-
 #include <QApplication>
 #include <QRegularExpression>
 #include <QClipboard>
 #include <QMimeData>
 #include <QUrl>
+#include <QDirIterator>
 
-#include <filesystem>
-#include <system_error>
+#include <algorithm>
+#include <vector>
 
+#include <utility>
+
+
+// ** NauFileTransaction
+// Remembers done steps to undo them in reverse order if a next one fails.
+
+namespace
+{
+    QString resolveSourcePath(const QString& meta, const QString& source)
+    {
+        return QDir::cleanPath(QFileInfo{meta}.absoluteDir().absoluteFilePath(source));
+    }
+
+    bool pathInside(const QString& directory, const QString& path)
+    {
+#ifdef Q_OS_WIN
+        constexpr auto sensitivity = Qt::CaseInsensitive;
+#else
+        constexpr auto sensitivity = Qt::CaseSensitive;
+#endif
+        const QString base = QDir::cleanPath(QFileInfo{directory}.absoluteFilePath());
+        const QString item = QDir::cleanPath(QFileInfo{path}.absoluteFilePath());
+        return item.compare(base, sensitivity) == 0
+            || item.startsWith(base + QLatin1Char('/'), sensitivity);
+    }
+
+    class NauFileTransaction
+    {
+        static bool move(const QString& src, const QString& dst)
+        {
+            if (QFile::rename(src, dst)) return true;
+            if (!QFileInfo{src}.isFile() || QFileInfo::exists(dst) || !QFile::copy(src, dst)) return false;
+            if (QFile::remove(src)) return true;
+            if (!QFile::remove(dst)) {
+                NED_ERROR("Failed to remove incomplete move destination {}", dst.toUtf8().constData());
+            }
+            return false;
+        }
+
+    public:
+        // Directory contents are moved as individual files, not by renaming the directory
+        bool moveFile(const QString& src, const QString& dst)
+        {
+            if (!move(src, dst)) {
+                NED_ERROR("Failed to move {} to {}", src.toUtf8().constData(), dst.toUtf8().constData());
+                return false;
+            }
+
+            m_steps.push_back({StepType::Moved, src, dst});
+            return true;
+        }
+
+        bool moveDirectory(const QString& src, const QString& dst)
+        {
+            const NauDir srcDir(src);
+            if (!srcDir.exists() || QFileInfo::exists(dst)) return false;
+
+            if (!QFileInfo::exists(dst)) {
+                if (!NauDir().mkdir(dst)) return false;
+                m_steps.push_back({StepType::DirCreated, QString(), dst});
+            }
+
+            const NauDir dstDir = dst;
+            for (const QString& dirEntry : srcDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System)) {
+                if (!moveDirectory(srcDir.absoluteFilePath(dirEntry), dstDir.absoluteFilePath(dirEntry))) return false;
+            }
+
+            for (const QString& fileEntry : srcDir.entryList(QDir::Files | QDir::Hidden | QDir::System)) {
+                if (!moveFile(srcDir.absoluteFilePath(fileEntry), dstDir.absoluteFilePath(fileEntry))) return false;
+            }
+
+            if (!NauDir().rmdir(src)) {
+                NED_ERROR("Failed to remove directory {}", src.toUtf8().constData());
+                return false;
+            }
+
+            m_steps.push_back({StepType::DirRemoved, src, QString()});
+            return true;
+        }
+
+        bool moveToTrash(const QString& path)
+        {
+            if (!QFileInfo::exists(path)) {
+                NED_WARNING("Unable to move to trash {}: path doesn't exist", path.toUtf8().constData());
+                return false;
+            }
+
+            // Directories are moved with their content at once. Moving the content item by item
+            // creates a separate trash entry for each subdirectory and leaves a partially removed tree on failure.
+            // Note that Qt reports success without moving anything if Windows declines the operation,
+            // e.g. when the directory is watched by QFileSystemWatcher. So make sure the path has really gone.
+            QString pathInTrash;
+            if (!QFile::moveToTrash(path, &pathInTrash) || QFileInfo::exists(path)) {
+                NED_ERROR("Failed to move to trash {}", path.toUtf8().constData());
+                return false;
+            }
+
+            m_steps.push_back({StepType::Moved, path, pathInTrash});
+            return true;
+        }
+
+        void rollback()
+        {
+            for (auto step = m_steps.crbegin(); step != m_steps.crend(); ++step) {
+                bool result = false;
+                switch (step->type)
+                {
+                case StepType::Moved: result = move(step->to, step->from); break;
+                case StepType::DirCreated: result = NauDir().rmdir(step->to); break;
+                case StepType::DirRemoved: result = NauDir().mkdir(step->from); break;
+                }
+
+                if (!result) {
+                    NED_ERROR("Failed to undo file operation. From: \"{}\", to: \"{}\"",
+                        step->from.toUtf8().constData(), step->to.toUtf8().constData());
+                }
+            }
+
+            m_steps.clear();
+        }
+
+    private:
+        enum class StepType
+        {
+            Moved,
+            DirCreated,
+            DirRemoved,
+        };
+
+        struct Step
+        {
+            StepType type;
+            QString from;
+            QString to;
+        };
+
+        std::vector<Step> m_steps;
+    };
+}
 
 // ** NauFileOperations
+
+NauFileOperations::AssetMetaOperations NauFileOperations::m_assetMetaOperations;
+
+void NauFileOperations::setAssetMetaOperations(AssetMetaOperations operations)
+{
+    m_assetMetaOperations = std::move(operations);
+}
 
 void NauFileOperations::copyToClipboard(const QModelIndexList& indexes)
 {
@@ -35,56 +179,67 @@ void NauFileOperations::cutToClipboard(const QModelIndexList& indexes)
     auto mimeData = prepareCopyCut(indexes);
     if (!mimeData) return;
 
+    // Asset meta file refers to its source by relative path, so the source has to be moved too.
+    // Sources go first: a meta file must not appear in a new place until its source is there.
+    QList<QUrl> sourceUrls;
+    for (const QUrl& url : mimeData->urls()) {
+        const QString sourcePath = assetSourcePath(url.toLocalFile());
+        if (!sourcePath.isEmpty() && !sourceUrls.contains(QUrl::fromLocalFile(sourcePath))) {
+            sourceUrls.append(QUrl::fromLocalFile(sourcePath));
+        }
+    }
+    mimeData->setUrls(sourceUrls + mimeData->urls());
+
     mimeData->setData(cutOperationMimeType(), cutDropEffectData());
     QApplication::clipboard()->setMimeData(mimeData);
 }
 
-void NauFileOperations::pasteFromClipboard(const QModelIndex& parent)
+bool NauFileOperations::pasteFromClipboard(const QModelIndex& parent)
 {
     auto clipboard = QApplication::clipboard();
     auto mimeData = clipboard->mimeData();
-    if (!mimeData || !mimeData->hasUrls()) return;
+    if (!mimeData || !mimeData->hasUrls()) return true;
 
     const bool cutting = mimeData->data(cutOperationMimeType()) == cutDropEffectData();
     const QString path = parent.data(NauProjectBrowserFileSystemModel::FilePathRole).toString();
     const QFileInfo fi{path};
     const NauDir dstPath =  fi.isDir() ? path : fi.absolutePath();
 
+    QStringList srcPaths;
     for (const auto& url : mimeData->urls()) {
-        const QString srcPath = url.toLocalFile();
-        const bool isDir = QFileInfo{srcPath}.isDir();
+        srcPaths << url.toLocalFile();
+    }
 
-        if (isDir && dstPath.absolutePath().startsWith(srcPath)) {
-            NED_WARNING("Unable to {} {} to {}. Source and Destination is the same.",
-                (cutting ? "move" : "copy"), srcPath.toUtf8().constData(), dstPath.absolutePath().toUtf8().constData());
-            continue;
-        }
+    bool result = true;
+    if (cutting) {
+        result = movePaths(srcPaths, dstPath.absolutePath());
+    } else {
+        for (const QString& srcPath : srcPaths) {
+            const bool isDir = QFileInfo{srcPath}.isDir();
+            if (isDir && pathInside(srcPath, dstPath.absolutePath())) {
+                result = false;
+                continue;
+            }
 
-        const QString srcFileName = QFileInfo{srcPath}.fileName();
-        const QString dstFileName = !cutting 
-            ? generateFileNameIfExists(dstPath.absoluteFilePath(srcFileName))
-            : dstPath.absoluteFilePath(srcFileName);
+            if (!isDir && duplicateAssetPair(srcPath, dstPath.absolutePath())) {
+                continue;
+            }
 
-        bool result = false;
-        if (cutting) {
-            result = isDir ? movePathRecursively(srcPath, dstFileName) : moveAssetPair(srcPath, dstFileName);
-        } else if (!isDir && duplicateAssetPair(srcPath, dstPath.absolutePath())) {
-            // A paired meta is duplicated together with its source file as an independent asset.
-            result = true;
-        } else {
-            result = isDir ? copyPathRecursively(srcPath, dstFileName) : QFile::copy(srcPath, dstFileName);
-        }
-
-        if (!result) {
-            NED_ERROR("Failed to {} {} to {}", (cutting ? "move" : "copy"), srcPath.toUtf8().constData(),
-                dstFileName.toUtf8().constData());
-        } else {
-            NED_TRACE("Successfuly {} {} to {}", (cutting ? "moving" : "coping"), srcPath.toUtf8().constData(),
-                dstFileName.toUtf8().constData());
+            const QString dstFileName = generateFileNameIfExists(
+                dstPath.absoluteFilePath(QFileInfo{srcPath}.fileName()));
+            const bool copied = isDir ? copyPathRecursively(srcPath, dstFileName)
+                                      : QFile::copy(srcPath, dstFileName);
+            if (!copied) {
+                NED_ERROR("Failed to copy {} to {}", srcPath.toUtf8().constData(), dstFileName.toUtf8().constData());
+                result = false;
+            }
         }
     }
 
-    clipboard->clear();
+    if (result && cutting) {
+        clipboard->clear();
+    }
+    return result;
 }
 
 void NauFileOperations::duplicate(const QModelIndexList& indexes)
@@ -147,49 +302,13 @@ bool NauFileOperations::duplicateAssetPair(const QString& srcMetaPath, const QSt
         return false;
     }
 
-    if (!Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>().duplicatePairedAsset(
-            srcMetaPath.toStdString(), newMetaPath.toStdString(), newSourcePath.toStdString()))
+    if (!m_assetMetaOperations.duplicatePair
+        || !m_assetMetaOperations.duplicatePair(srcMetaPath, newMetaPath, newSourcePath))
     {
         return false;
     }
 
     NED_TRACE("Duplicated asset {} to {}", srcMetaPath.toUtf8().constData(), newMetaPath.toUtf8().constData());
-    return true;
-}
-
-bool NauFileOperations::moveAssetPair(const QString& srcMetaPath, const QString& dstMetaPath)
-{
-    static const QString metaExtension = QStringLiteral(".nausd");
-    if (!srcMetaPath.endsWith(metaExtension)) {
-        return QFile::rename(srcMetaPath, dstMetaPath);
-    }
-
-    const QString srcSourcePath = QString(srcMetaPath).chopped(metaExtension.size());
-    if (!QFile::exists(srcSourcePath)) {
-        return QFile::rename(srcMetaPath, dstMetaPath);
-    }
-
-    const QString dstSourcePath = QString(dstMetaPath).chopped(metaExtension.size());
-    if (QFile::exists(dstSourcePath)) {
-        NED_WARNING("Asset source file {} already exists, moving the meta without its source",
-            dstSourcePath.toUtf8().constData());
-        return QFile::rename(srcMetaPath, dstMetaPath);
-    }
-
-    if (!QFile::rename(srcSourcePath, dstSourcePath)) {
-        return QFile::rename(srcMetaPath, dstMetaPath);
-    }
-    if (!QFile::rename(srcMetaPath, dstMetaPath)) {
-        QFile::rename(dstSourcePath, srcSourcePath);
-        return false;
-    }
-
-    // QFile::rename keeps the source file modification time, so the import pipeline would treat
-    // the moved asset as unchanged and skip updating its database record (with the new relative
-    // path). Bump the time stamp so the watcher-driven reimport updates the record.
-    std::error_code ec;
-    std::filesystem::last_write_time(dstSourcePath.toStdString(), std::filesystem::file_time_type::clock::now(), ec);
-
     return true;
 }
 
@@ -288,32 +407,181 @@ QString NauFileOperations::generateFileName(const QString& fileName)
     return templateStr.arg(baseFileName).arg(counter).arg(extension);
 }
 
-bool NauFileOperations::movePathRecursively(const QString& src, const QString& dst)
+bool NauFileOperations::movePaths(const QStringList& srcPaths, const QString& dstDir)
 {
-    NauDir srcDir(src);
-    if (!srcDir.exists()) return false;
+    const NauDir dstPath = dstDir;
+    QStringList destinations;
+    for (const QString& srcPath : srcPaths) {
+        const QFileInfo source{srcPath};
+        const QString destination = dstPath.absoluteFilePath(source.fileName());
+        if (source == QFileInfo{destination}) continue;
+#ifdef Q_OS_WIN
+        constexpr auto sensitivity = Qt::CaseInsensitive;
+#else
+        constexpr auto sensitivity = Qt::CaseSensitive;
+#endif
+        if (!source.exists() || QFileInfo::exists(destination)
+            || destinations.contains(destination, sensitivity)
+            || (source.isDir() && dstPath.absolutePath().startsWith(
+                source.absoluteFilePath() + QLatin1Char('/'), sensitivity))) {
+            NED_WARNING("Move declined: invalid or conflicting destination {}", destination.toUtf8().constData());
+            return false;
+        }
+        destinations << destination;
+    }
+    if (!checkSourceDependencies(srcPaths, dstPath.absolutePath())) return false;
+    NauFileTransaction transaction;
 
-    NauDir dstDir = dst;
-    dstDir.mkpath(dst);
+    for (const QString& srcPath : srcPaths) {
+        const QFileInfo srcInfo{srcPath};
+        const QString dstFileName = dstPath.absoluteFilePath(srcInfo.fileName());
 
-    for (const QString& dirEntry : srcDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-        if (!movePathRecursively(srcDir.absoluteFilePath(dirEntry), dstDir.absoluteFilePath(dirEntry))) return false;
+        // Item is already there.
+        if (srcInfo == QFileInfo{dstFileName}) continue;
+
+        bool result = false;
+        if (!srcInfo.isDir()) {
+            result = transaction.moveFile(srcPath, dstFileName);
+        } else if (dstPath.absolutePath().startsWith(srcInfo.absoluteFilePath() + QLatin1Char('/'))) {
+            NED_WARNING("Unable to move {} to its own subdirectory {}", srcPath.toUtf8().constData(),
+                dstPath.absolutePath().toUtf8().constData());
+        } else {
+            result = transaction.moveDirectory(srcPath, dstFileName);
+        }
+
+        if (!result) {
+            transaction.rollback();
+            return false;
+        }
+
+        NED_TRACE("Successfully moved {} to {}", srcPath.toUtf8().constData(), dstFileName.toUtf8().constData());
     }
 
-    for (const QString& fileEntry : srcDir.entryList(QDir::Files)) {
-        if (!QFile::rename(srcDir.absoluteFilePath(fileEntry), dstDir.absoluteFilePath(fileEntry))) return false;
-    }
-
-    return NauDir().rmdir(src);
+    return true;
 }
 
-bool NauFileOperations::deletePathRecursively(const QString& path)
+bool NauFileOperations::moveToTrash(const QStringList& paths)
 {
-    const NauDir dir(path);
-    for (const QString& dirEntry : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-        if (!deletePathRecursively(dir.absoluteFilePath(dirEntry))) return false;
+    NauFileTransaction transaction;
+
+    for (const QString& path : paths) {
+        if (!transaction.moveToTrash(path)) {
+            transaction.rollback();
+            return false;
+        }
     }
 
-    return QFile::moveToTrash(path);
+    return true;
 }
 
+bool NauFileOperations::moveAssetsToTrash(const QStringList& paths)
+{
+    if (!checkSourceDependencies(paths)) return false;
+    QStringList sources;
+    for (const QString& path : paths) {
+        const QString source = assetSourcePath(path);
+        if (!source.isEmpty() && QFileInfo{source}.isFile()
+            && assetsSharingSource(path, paths).isEmpty() && !sources.contains(source)) {
+            sources << source;
+        }
+    }
+
+    // Remove all sources before their meta files, so the importer cannot recreate the meta files.
+    QStringList pathsToTrash = sources + paths;
+    pathsToTrash.removeDuplicates();
+    return moveToTrash(pathsToTrash);
+}
+
+QString NauFileOperations::assetSourcePath(const QString& path)
+{
+    if (!isAssetMetaFile(path) || !m_assetMetaOperations.sourcePath) return QString();
+
+    const QString source = m_assetMetaOperations.sourcePath(path);
+    return source.isEmpty() ? QString() : resolveSourcePath(path, source);
+}
+
+bool NauFileOperations::isAssetMetaFile(const QString& path)
+{
+    return path.endsWith(QStringLiteral(".nausd"), Qt::CaseInsensitive);
+}
+
+QStringList NauFileOperations::assetsSharingSource(const QString& path, const QStringList& ignored)
+{
+    const QString sourcePath = assetSourcePath(path);
+    if (sourcePath.isEmpty()) return {};
+
+    const auto isSameFile = [](const QString& first, const QString& second) {
+        return QFileInfo{first} == QFileInfo{second};
+    };
+
+    QStringList result;
+
+    const QString root = m_assetMetaOperations.assetRoot.isEmpty()
+        ? QFileInfo{sourcePath}.absolutePath() : m_assetMetaOperations.assetRoot;
+    QDirIterator it(root, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString metaFilePath = it.next();
+        if (!isAssetMetaFile(metaFilePath)) continue;
+
+        const bool skipped = isSameFile(metaFilePath, path) || std::any_of(ignored.begin(), ignored.end(),
+            [&](const QString& ignoredPath) {
+                return isSameFile(metaFilePath, ignoredPath)
+                    || (QFileInfo{ignoredPath}.isDir() && pathInside(ignoredPath, metaFilePath));
+            });
+
+        if (!skipped && isSameFile(assetSourcePath(metaFilePath), sourcePath)) {
+            result << metaFilePath;
+        }
+    }
+
+    return result;
+}
+
+bool NauFileOperations::checkSourceDependencies(const QStringList& paths, const QString& dstDir)
+{
+    if (!m_assetMetaOperations.sourcePath) return true;
+    const bool moving = !dstDir.isEmpty();
+    const auto selectedItem = [&](const QString& path) -> QString {
+        for (const QString& item : paths) {
+            if (QFileInfo{item} == QFileInfo{path} || (QFileInfo{item}.isDir() && pathInside(item, path))) {
+                return item;
+            }
+        }
+        return {};
+    };
+    const auto destination = [&](const QString& item, const QString& path) {
+        const QFileInfo info{item};
+        const QString root = QDir{dstDir}.absoluteFilePath(info.fileName());
+        return QFileInfo{path} == info ? root
+            : QDir{root}.absoluteFilePath(QDir{info.absoluteFilePath()}.relativeFilePath(path));
+    };
+    QStringList roots{m_assetMetaOperations.assetRoot};
+    if (roots.front().isEmpty()) {
+        roots.clear();
+        for (const QString& path : paths) roots << QFileInfo{path}.absolutePath();
+        roots.removeDuplicates();
+    }
+    for (const QString& root : roots) {
+        QDirIterator it(root, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString meta = it.next();
+            if (!isAssetMetaFile(meta)) continue;
+            const QString authoredSource = m_assetMetaOperations.sourcePath(meta);
+            if (authoredSource.isEmpty()) continue;
+            const QString source = resolveSourcePath(meta, authoredSource);
+            const QString metaItem = selectedItem(meta);
+            const QString sourceItem = selectedItem(source);
+            const bool crossesSelection = (metaItem.isEmpty() && !sourceItem.isEmpty())
+                || (moving && !metaItem.isEmpty() && sourceItem.isEmpty());
+            const bool breaksLink = moving && !metaItem.isEmpty() && !sourceItem.isEmpty()
+                && QFileInfo{resolveSourcePath(destination(metaItem, meta), authoredSource)}
+                    != QFileInfo{QDir::cleanPath(destination(sourceItem, source))};
+            if (crossesSelection || breaksLink) {
+                NED_WARNING("Operation declined: would break the source link in {}",
+                    meta.toUtf8().constData());
+                return false;
+            }
+        }
+    }
+    return true;
+}

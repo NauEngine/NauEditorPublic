@@ -10,6 +10,7 @@
 #include "nau/prim-factory/nau_usd_prim_factory.hpp"
 #include "nau/shared/file_system.h"
 #include "nau/utils/nau_usd_editor_utils.hpp"
+#include "nau_log.hpp"
 
 #include "pxr/usd/sdf/listEditorProxy.h"
 #include "pxr/usd/usdGeom/tokens.h"
@@ -316,9 +317,15 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
                     uidStr = newAssetPath.substr(4);
                 }
 
-                auto uid = nau::Uid::parseString(uidStr);
+                // Uid cant be parsed if referenced asset is missing
+                // Then the property widget is still created, but empty
+                const auto uid = nau::Uid::parseString(uidStr);
+                const eastl::string nausdPath = uid ? assetDb.getNausdPathFromUid(*uid) : eastl::string{};
+                if (!uid) {
+                    NED_WARNING("Unable to resolve referenced asset {}", sdfRef.GetAssetPath());
+                }
 
-                sourcePath = nau::FileSystemExtensions::resolveToNativePathContentFolder(assetDb.getNausdPathFromUid(*uid).c_str());
+                sourcePath = nau::FileSystemExtensions::resolveToNativePathContentFolder(nausdPath.c_str());
             }
 
             auto m_assetType = assetManager->typeResolver()->resolve(sourcePath.c_str()).type;

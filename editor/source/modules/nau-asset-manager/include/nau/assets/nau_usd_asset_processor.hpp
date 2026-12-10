@@ -27,6 +27,7 @@ public:
     bool renamePairedAsset(const std::filesystem::path& oldAssetMetaPath, const std::filesystem::path& newAssetMetaPath) override;
     bool duplicatePairedAsset(const std::filesystem::path& assetMetaPath, const std::filesystem::path& newAssetMetaPath, const std::filesystem::path& newSourcePath) override;
     std::string sourcePathFromAssetFile(const std::string& assetPath) override;
+    std::string assetSourceFile(const std::string& metaFilePath) override;
 
     std::string_view assetFileFilter() const override;
     std::string_view assetFileExtension() const override;
