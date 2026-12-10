@@ -24,6 +24,7 @@ public:
         // Returns the path as written in the meta file; empty means no source.
         std::function<QString(const QString& metaFilePath)> sourcePath;
         QString assetRoot;
+        std::function<bool(const QString& metaPath, const QString& newMetaPath, const QString& newSourcePath)> duplicatePair = {};
     };
 
     static void setAssetMetaOperations(AssetMetaOperations operations);
@@ -75,4 +76,6 @@ private:
     static QByteArray cutDropEffectData();
 
     static QMimeData* prepareCopyCut(const QModelIndexList& indexes);
+
+    static bool duplicateAssetPair(const QString& srcMetaPath, const QString& dstDir);
 };

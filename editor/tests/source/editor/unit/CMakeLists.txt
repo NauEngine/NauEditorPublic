@@ -37,6 +37,7 @@ ENDIF()
 set(Sources
     nau_main.cpp
     
+    nau_camera_preview_layout_tests.cpp
     nau_commands_tests.cpp
     nau_file_operations_tests.cpp
     nau_project_browser_item_type_resolver_tests.cpp
@@ -72,6 +73,7 @@ target_include_directories(NauEditorUnitTests PRIVATE
  "${NAU_EDITOR_SOURCE_DIR}/baseWidgets"
  "${NAU_EDITOR_SOURCE_DIR}/include"
  "${NAU_EDITOR_ENGINE_SOURCE_DIR}/include"
+ "${NAU_EDITOR_SOURCE_DIR}/../modules/usd-asset-editor-synchronizer/src"
  "${NAU_EXTERNAL_DIR}/magic_enum/include"
 )
 
@@ -89,3 +91,13 @@ set_target_properties(NauEditorUnitTests PROPERTIES RUNTIME_OUTPUT_DIRECTORY_REL
 
 include(GoogleTest)
 gtest_discover_tests(NauEditorUnitTests)
+
+if(TARGET NauKernel AND TARGET gf)
+    add_executable(NauCameraTransformTests nau_camera_transform_tests.cpp)
+    target_include_directories(NauCameraTransformTests PRIVATE
+        "${NAU_EDITOR_SOURCE_DIR}/../modules/usd-asset-editor-synchronizer/src")
+    target_link_libraries(NauCameraTransformTests PRIVATE GTest::gtest_main NauKernel gf)
+    nau_add_compile_options(NauCameraTransformTests ENABLE_RTTI)
+    set_target_properties(NauCameraTransformTests PROPERTIES FOLDER "${NauEditorFolder}/tests")
+    gtest_discover_tests(NauCameraTransformTests DISCOVERY_MODE PRE_TEST)
+endif()

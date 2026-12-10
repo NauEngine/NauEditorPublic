@@ -377,6 +377,9 @@ void NauEditor::initAssetManagerModule()
             return QString::fromStdString(assetProcessor.assetSourceFile(metaFilePath.toStdString()));
         },
         m_project->path().root().absolutePath(),
+        [&assetProcessor](const QString& metaPath, const QString& newMetaPath, const QString& newSourcePath) {
+            return assetProcessor.duplicatePairedAsset(metaPath.toStdString(), newMetaPath.toStdString(), newSourcePath.toStdString());
+        },
     });
     m_assetManager->initialize(*m_project);
 
@@ -467,13 +470,9 @@ void NauEditor::openBuildWindow()
     NED_TRACE("Launch project requested");
     NED_ASSERT(m_project);
 
-    NauBuildStartupDailog buildDialog(*m_project, m_mainWindow.get());
-
-    if (buildDialog.exec() != QDialog::Accepted) {
-        NED_TRACE("Launch project rejected");
-        return;
-    }
-
+    auto* buildDialog = new NauBuildStartupDailog(*m_project, m_mainWindow.get());
+    buildDialog->setAttribute(Qt::WA_DeleteOnClose);
+    buildDialog->open();
     m_mainWindow->logger()->switchTab(m_launchLoggerName);
 }
 
