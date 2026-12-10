@@ -2,27 +2,55 @@
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 
 #include "nau/inspector/nau_usd_inspector_client.hpp"
+
+#include "nau/app/nau_editor_services.hpp"
+#include "nau/assets/nau_asset_manager.hpp"
 #include "nau/inspector/nau_usd_property_factory.hpp"
+#include "nau/prim-factory/nau_usd_prim_creator.hpp"
+#include "nau/prim-factory/nau_usd_prim_factory.hpp"
+#include "nau/shared/file_system.h"
 #include "nau/utils/nau_usd_editor_utils.hpp"
 
-
-#include "pxr/usd/usdGeom/tokens.h"
 #include "pxr/usd/sdf/listEditorProxy.h"
-#include <pxr/usd/usdGeom/xformCache.h>
+#include "pxr/usd/usdGeom/tokens.h"
+#include "pxr/usd/usdGeom/xformCache.h"
 
-#include "nau/assets/nau_asset_manager.hpp"
-#include "nau/app/nau_editor_services.hpp"
-#include "nau/prim-factory/nau_usd_prim_factory.hpp"
-#include "nau/prim-factory/nau_usd_prim_creator.hpp"
-
+#include <algorithm>
 #include <memory>
-#include "nau/shared/file_system.h"
+#include <utility>
+#include <vector>
 
 // ** Helper functions
 namespace
 {
     constexpr char VFX_COMPONENT_TYPE_NAME[] = "nau::vfx::VFXComponent";
     constexpr char VFX_COMPONENT_DISPLAY_NAME[] = "VFXComponent";
+    constexpr char VFX_INSTANCE_TYPE[] = "VFXInstance";
+
+    std::string displayNameForVfxProperty(const std::string& propertyName)
+    {
+        QString name = QString::fromStdString(propertyName);
+
+        for (const QString& canonicalName : {QStringLiteral("radiusMin"), QStringLiteral("radiusMax")})
+        {
+            if (name.compare(canonicalName, Qt::CaseInsensitive) == 0)
+            {
+                return canonicalName.toStdString();
+            }
+        }
+
+        for (const QString& prefix : {QStringLiteral("fxForceField"), QStringLiteral("fxWind")})
+        {
+            if (name.size() > prefix.size() && name.startsWith(prefix, Qt::CaseInsensitive))
+            {
+                name = name.mid(prefix.size());
+                break;
+            }
+        }
+
+        name.replace(QStringLiteral("fxInit"), QStringLiteral("Init"), Qt::CaseInsensitive);
+        return name.toStdString();
+    }
 
     // Capitalizes the first character of a string if not-empty
     std::string GetCapitalizedName(const std::string &str)
@@ -140,13 +168,13 @@ void NauUsdInspectorClient::buildFromPrimInternal(PXR_NS::UsdPrim prim)
     } 
 
     // Add header
-    auto header = m_inspector->addHeader(displayName, typeName, m_hideAddButton);
+    auto header = m_inspector->addHeader(displayName, NauUsdPrimUtils::displayNameForPrimType(typeName), m_hideAddButton);
 
     std::vector<std::string> excludeList = {
         "AudioComponentEmitter",
         "AudioComponentListener",
         "Mesh",
-        "VFXInstance",
+        VFX_INSTANCE_TYPE,
         "SphereLight",
         "Xform",
         "nau::SkinnedMeshComponent",
@@ -190,7 +218,7 @@ void NauUsdInspectorClient::buildFromPrimInternal(PXR_NS::UsdPrim prim)
     buildTransformProperty(prim, transformTokens);
     
     // Build other prim properties
-    buildProperties(prim, typeName, transformTokens);
+    buildProperties(prim, NauUsdPrimUtils::displayNameForPrimType(typeName), transformTokens);
 
     // Build prim components properties
     for (auto component : prim.GetAllChildren()) {
@@ -315,7 +343,48 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
         }
     }
 
-    for (auto prop : proxyPrim.getProperties()) {
+    // Properties are iterated in alphabetical order, which scatters the corner
+    // offsets of a DrawNode across the inspector. Group them together, but only
+    // for DrawNode prims, where these properties actually exist.
+    std::vector<std::pair<pxr::TfToken, UsdProxy::UsdProxyPropertyPtr>> properties;
+
+    const UsdProxy::UsdProxyPropertyMap proxyProperties = proxyPrim.getProperties();
+    if (proxyPrim.getPrim().GetTypeName() == pxr::TfToken("NauGuiDrawNode")) {
+        const std::vector<pxr::TfToken> cornerPropertyNames = {
+            pxr::TfToken("bottomLeftCorner"),
+            pxr::TfToken("bottomRightCorner"),
+            pxr::TfToken("upperLeftCorner"),
+            pxr::TfToken("upperRightCorner")
+        };
+
+        properties.reserve(proxyProperties.size());
+        for (const pxr::TfToken& cornerName : cornerPropertyNames) {
+            if (auto it = proxyProperties.find(cornerName); it != proxyProperties.end()) {
+                properties.emplace_back(*it);
+            }
+        }
+        for (const auto& prop : proxyProperties) {
+            if (std::find(cornerPropertyNames.begin(), cornerPropertyNames.end(), prop.first) == cornerPropertyNames.end()) {
+                properties.emplace_back(prop);
+            }
+        }
+    } else {
+        properties.assign(proxyProperties.begin(), proxyProperties.end());
+    }
+
+    const auto primTypeName = proxyPrim.getPrim().GetTypeName();
+    // Skip the colorRGBA property for components where it has no effect:
+    // the Button color is defined by default/hovered/clicked/disable colors,
+    // the DrawNode appearance is defined by borderColorRGBA/fillColorRGBA
+    const bool skipColorRGBA =
+        primTypeName == pxr::TfToken("NauGuiButton") ||
+        primTypeName == pxr::TfToken("NauGuiDrawNode");
+
+    for (const auto& prop : properties) {
+        if (skipColorRGBA && prop.first == pxr::TfToken("colorRGBA")) {
+            continue;
+        }
+
         // Skip invisible properties
         pxr::VtValue visibilityValue;
         if (prop.second->getMetadata(pxr::TfToken("visible"), visibilityValue)) {
@@ -371,7 +440,7 @@ void NauUsdInspectorClient::buildProperties(const UsdProxy::UsdProxyPrim& proxyP
         //    val = pxr::SdfAssetPath(proxyPrim.getPrim().GetStage()->GetRootLayer()->ComputeAbsolutePath(assetPath));
         //}
 
-        auto propertyWidget = createPropertyWidget(proxyPrim.getPrim().GetPath(), val, usdType, valueNamespace, propertyName);
+        auto propertyWidget = createPropertyWidget(proxyPrim.getPrim().GetPath(), val, usdType, valueNamespace, propertyName, typeName == VFX_INSTANCE_TYPE);
 
         if (propertyWidget) {
             if (!componentSpoiler)
@@ -455,12 +524,14 @@ void NauUsdInspectorClient::clear()
     stopComponentBuildTimers();
 }
 
-NauUsdPropertyAbstract* NauUsdInspectorClient::createPropertyWidget(const PXR_NS::SdfPath& primPath, const PXR_NS::VtValue& value, const std::string& rawTypeName, const std::string& metaInfo, PXR_NS::TfToken propertyName)
+NauUsdPropertyAbstract* NauUsdInspectorClient::createPropertyWidget(const PXR_NS::SdfPath& primPath, const PXR_NS::VtValue& value, const std::string& rawTypeName, const std::string& metaInfo, PXR_NS::TfToken propertyName, bool isVfxProperty)
 {
     // TODO: Get type from val (VtValue)
     auto typeName = rawTypeName;
 
-    auto propertyWidget = NauUsdPropertyFactory::createPropertyWidget(typeName, propertyName.GetString(), metaInfo);
+    const std::string& name = propertyName.GetString();
+    const std::string displayName = isVfxProperty ? displayNameForVfxProperty(name) : name;
+    auto propertyWidget = NauUsdPropertyFactory::createPropertyWidget(typeName, displayName, metaInfo);
 
     if (propertyWidget != nullptr) {
 
