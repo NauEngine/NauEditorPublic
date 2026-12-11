@@ -42,6 +42,7 @@ set(Sources
     nau_settings_tests.cpp
     nau_editor_version_tests.cpp
     nau_test_demo.cpp
+    nau_ai_assistant_tests.cpp
 )
 
 set(EditorSources
@@ -53,6 +54,13 @@ set(EditorSources
     ${NAU_EDITOR_SOURCE_DIR}/nau_editor_version.cpp ${NAU_EDITOR_SOURCE_DIR}/nau_editor_version.hpp
 )
 
+set(AiAssistantSources
+    ${CMAKE_SOURCE_DIR}/editor/source/modules/nau-ai-assistant/src/agent/context_manager.cpp
+    ${CMAKE_SOURCE_DIR}/editor/source/modules/nau-ai-assistant/src/agent/session_store.cpp
+    ${CMAKE_SOURCE_DIR}/editor/source/modules/nau-ai-assistant/src/agent/tool_registry.cpp
+    ${CMAKE_SOURCE_DIR}/editor/source/modules/nau-ai-assistant/src/backend/sse_parser.cpp
+)
+
 set(Headers
     nau_settings_tests.hpp
     nau_gtest_printers.hpp
@@ -62,7 +70,7 @@ set(ResourceFiles ${NAU_EDITOR_UNIT_TEST_RESOURCE_DIR}/nau_editor_unit_tests.qrc
 
 qt6_add_resources(Sources ${ResourceFiles})
 
-add_executable(NauEditorUnitTests ${Sources} ${EditorSources} ${Headers} ${ResourceFiles})
+add_executable(NauEditorUnitTests ${Sources} ${EditorSources} ${AiAssistantSources} ${Headers} ${ResourceFiles})
 
 target_include_directories(NauEditorUnitTests PRIVATE
  "${NAU_EDITOR_SOURCE_DIR}"
@@ -70,6 +78,7 @@ target_include_directories(NauEditorUnitTests PRIVATE
  "${NAU_EDITOR_SOURCE_DIR}/baseWidgets"
  "${NAU_EDITOR_SOURCE_DIR}/include"
  "${NAU_EXTERNAL_DIR}/magic_enum/include"
+ "${CMAKE_SOURCE_DIR}/editor/source/modules/nau-ai-assistant/src"
 )
 
 target_compile_definitions(NauEditorUnitTests PRIVATE

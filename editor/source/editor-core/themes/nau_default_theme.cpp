@@ -896,6 +896,14 @@ NauIcon NauDefaultTheme::iconSendPrimaryStyle() const
     return generatePrimaryButtonPixmapIcon(pixmapUrl);
 }
 
+NauIcon NauDefaultTheme::iconHelp() const
+{
+    const auto pixmapUrl = QStringLiteral(":/UI/icons/iHelp.svg");
+
+    // Same pipeline as iconSettings(): keeps the same gray tint in the header.
+    return generateViewportPixmapIcon(pixmapUrl);
+}
+
 NauIcon NauDefaultTheme::iconButtonSettings() const
 {
     const auto pixmapUrl = QStringLiteral(":/UI/icons/vSettings.svg");
@@ -1293,6 +1301,36 @@ NauWidgetStyle NauDefaultTheme::styleFeedbackTextEditWidget() const
 NauWidgetStyle NauDefaultTheme::styleResourceWidget() const
 {
     return NauResourceWidgetStyle(this);
+}
+
+NauColor NauDefaultTheme::colorAccent() const
+{
+    return NauColor(65, 84, 255);
+}
+
+NauColor NauDefaultTheme::colorSuccess() const
+{
+    return NauColor(41, 212, 108);
+}
+
+NauColor NauDefaultTheme::colorDanger() const
+{
+    return NauColor(233, 39, 85);
+}
+
+NauWidgetStyle NauDefaultTheme::styleAssistantPill() const
+{
+    NauWidgetStyle style;
+
+    NauWidgetStyle::NauStyle active;
+    active.textColor = paletteLogger().color(NauPalette::Role::ForegroundBrightText);
+    active.background = NauBrush(colorAccent());
+    active.iconState = QIcon::Normal;
+    active.radiusSize = QSize(6, 6);
+    active.outlinePen = NauPen(colorAccent(), 1.0, Qt::SolidLine, Qt::SquareCap, Qt::BevelJoin);
+    style.styleByState[NauWidgetState::Active] = active;
+
+    return style;
 }
 
 NauFont NauDefaultTheme::registerFont(const QString& fileName)

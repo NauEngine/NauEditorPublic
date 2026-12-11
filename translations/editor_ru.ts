@@ -164,6 +164,404 @@
     </message>
 </context>
 <context>
+    <name>NauAIAssistantPanel</name>
+    <message>
+        <source>AI Assistant Settings</source>
+        <translation>Настройки AI-ассистента</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Принять</translation>
+    </message>
+    <message>
+        <source>Reject</source>
+        <translation>Отклонить</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Отправить</translation>
+    </message>
+    <message>
+        <source>Answer quality</source>
+        <translation>Качество ответа</translation>
+    </message>
+    <message>
+        <source>Reject all</source>
+        <translation>Отклонить все</translation>
+    </message>
+    <message>
+        <source>Provider profile</source>
+        <translation>Профиль провайдера</translation>
+    </message>
+    <message>
+        <source>Ask the assistant...</source>
+        <translation>Спросите ассистента...</translation>
+    </message>
+    <message>
+        <source>send</source>
+        <translation>отправить</translation>
+    </message>
+    <message>
+        <source>commands</source>
+        <translation>команды</translation>
+    </message>
+    <message>
+        <source>switch profile</source>
+        <translation>сменить профиль</translation>
+    </message>
+    <message>
+        <source>clear context</source>
+        <translation>очистить контекст</translation>
+    </message>
+    <message>
+        <source>Assistant</source>
+        <translation>Ассистент</translation>
+    </message>
+    <message>
+        <source>Error: %1</source>
+        <translation>Ошибка: %1</translation>
+    </message>
+    <message>
+        <source>Configure profiles...</source>
+        <translation>Настроить профили...</translation>
+    </message>
+    <message>
+        <source>Active profile: %1 · %2</source>
+        <translation>Активный профиль: %1 · %2</translation>
+    </message>
+    <message>
+        <source>Profiles: %1</source>
+        <translation>Профили: %1</translation>
+    </message>
+    <message>
+        <source>Profile switched to: %1</source>
+        <translation>Профиль переключён на: %1</translation>
+    </message>
+    <message>
+        <source>Profile &quot;%1&quot; not found. Use /profile list.</source>
+        <translation>Профиль &quot;%1&quot; не найден. Используйте /profile list.</translation>
+    </message>
+    <message>
+        <source>Model: %1</source>
+        <translation>Модель: %1</translation>
+    </message>
+    <message>
+        <source>Model changed to: %1</source>
+        <translation>Модель изменена на: %1</translation>
+    </message>
+    <message>
+        <source>Quality: %1</source>
+        <translation>Качество: %1</translation>
+    </message>
+    <message>
+        <source>Quality changed to: %1</source>
+        <translation>Качество изменено на: %1</translation>
+    </message>
+    <message>
+        <source>Unknown quality &quot;%1&quot;. Available: Fast, Balanced, Creative.</source>
+        <translation>Неизвестное качество &quot;%1&quot;. Доступно: Fast, Balanced, Creative.</translation>
+    </message>
+    <message>
+        <source>Unknown command &quot;%1&quot;. Type /help.</source>
+        <translation>Неизвестная команда &quot;%1&quot;. Введите /help.</translation>
+    </message>
+    <message>
+        <source>/help — commands · /clear — clear · /profile [name|list] — profile · /model &lt;name&gt; — model · /quality &lt;Fast|Balanced|Creative&gt; · /settings</source>
+        <translation>/help — команды · /clear — очистить · /profile [name|list] — профиль · /model &lt;name&gt; — модель · /quality &lt;Fast|Balanced|Creative&gt; · /settings</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Вы</translation>
+    </message>
+    <message>
+        <source>Expand / collapse</source>
+        <translation>Развернуть / свернуть</translation>
+    </message>
+    <message>
+        <source>Run action &quot;%1&quot;</source>
+        <translation>Выполнить действие &quot;%1&quot;</translation>
+    </message>
+    <message>
+        <source>ready</source>
+        <translation>готов</translation>
+    </message>
+    <message>
+        <source>streaming</source>
+        <translation>стриминг</translation>
+    </message>
+    <message>
+        <source>error</source>
+        <translation>ошибка</translation>
+    </message>
+    <message>
+        <source>overwrite</source>
+        <translation>перезапись</translation>
+    </message>
+    <message>
+        <source>new file</source>
+        <translation>новый файл</translation>
+    </message>
+    <message>
+        <source>The assistant wants to &lt;b&gt;write the file&lt;/b&gt; &quot;%1&quot; (%2 bytes, %3)</source>
+        <translation>Ассистент хочет &lt;b&gt;записать файл&lt;/b&gt; &quot;%1&quot; (%2 байт, %3)</translation>
+    </message>
+    <message>
+        <source>Build started.</source>
+        <translation>Сборка запущена.</translation>
+    </message>
+    <message>
+        <source>Build: %1</source>
+        <translation>Сборка: %1</translation>
+    </message>
+    <message>
+        <source>Build finished successfully.</source>
+        <translation>Сборка завершена успешно.</translation>
+    </message>
+    <message>
+        <source>Build failed. Check the build log.</source>
+        <translation>Сборка не удалась. Проверьте лог сборки.</translation>
+    </message>
+    <message>
+        <source>Guide</source>
+        <translation>Гайд</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Пропустить</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Ответить</translation>
+    </message>
+    <message>
+        <source>Game development assistant right in the editor</source>
+        <translation>Помощник по разработке игры прямо в редакторе</translation>
+    </message>
+    <message>
+        <source>API key saved</source>
+        <translation>API-ключ сохранён</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Быстрый старт</translation>
+    </message>
+    <message>
+        <source>What is selected in the scene?</source>
+        <translation>Что выделено в сцене?</translation>
+    </message>
+    <message>
+        <source>Read config/app.json</source>
+        <translation>Прочитай config/app.json</translation>
+    </message>
+    <message>
+        <source>Create a level config</source>
+        <translation>Создай конфиг уровня</translation>
+    </message>
+    <message>
+        <source>Commands</source>
+        <translation>Команды</translation>
+    </message>
+    <message>
+        <source>waiting for answer</source>
+        <translation>ждёт ответа</translation>
+    </message>
+    <message>
+        <source>Provider profile selected</source>
+        <translation>Профиль провайдера выбран</translation>
+    </message>
+    <message>
+        <source>not needed</source>
+        <translation>не нужен</translation>
+    </message>
+    <message>
+        <source>Check the connection</source>
+        <translation>Проверьте соединение</translation>
+    </message>
+    <message>
+        <source>in settings</source>
+        <translation>в настройках</translation>
+    </message>
+    <message>
+        <source>the assistant sees the scene and the selection</source>
+        <translation>ассистент видит сцену и выделение</translation>
+    </message>
+    <message>
+        <source>reads and edits project files</source>
+        <translation>читает и правит файлы проекта</translation>
+    </message>
+    <message>
+        <source>writes a file with your confirmation</source>
+        <translation>записывает файл с вашим подтверждением</translation>
+    </message>
+    <message>
+        <source>provider profiles</source>
+        <translation>профили провайдеров</translation>
+    </message>
+    <message>
+        <source>model and answer quality</source>
+        <translation>модель и качество ответа</translation>
+    </message>
+    <message>
+        <source>all commands</source>
+        <translation>все команды</translation>
+    </message>
+    <message>
+        <source>Tip</source>
+        <translation>Подсказка</translation>
+    </message>
+    <message>
+        <source>The dialog survives a restart. The assistant answers in your language and can ask clarifying questions — answer them right in the card.</source>
+        <translation>Диалог не теряется при перезапуске. Ассистент отвечает на вашем языке и может задавать уточняющие вопросы — отвечайте прямо в карточке.</translation>
+    </message>
+    <message>
+        <source>ASSISTANT ASKS</source>
+        <translation>АССИСТЕНТ СПРАШИВАЕТ</translation>
+    </message>
+    <message>
+        <source>How to connect a model</source>
+        <translation>Как подключить модель</translation>
+    </message>
+    <message>
+        <source>1. Open settings (the gear icon in the panel header).</source>
+        <translation>1. Откройте настройки (иконка шестерёнки в шапке панели).</translation>
+    </message>
+    <message>
+        <source>2. Pick a profile (DeepSeek, Local Ollama) or add your own: name, base URL, model.</source>
+        <translation>2. Выберите профиль (DeepSeek, Local Ollama) или добавьте свой: имя, base URL, модель.</translation>
+    </message>
+    <message>
+        <source>3. Paste the API key - it is stored in the Windows Credential Manager, not in project files.</source>
+        <translation>3. Вставьте API-ключ — он хранится в Диспетчере учётных данных Windows, а не в файлах проекта.</translation>
+    </message>
+    <message>
+        <source>4. Press &quot;Test connection&quot;, then &quot;Save&quot;. A local Ollama endpoint needs no key.</source>
+        <translation>4. Нажмите &quot;Проверить соединение&quot;, затем &quot;Сохранить&quot;. Локальному Ollama ключ не нужен.</translation>
+    </message>
+    <message>
+        <source>Model requirements</source>
+        <translation>Требования к модели</translation>
+    </message>
+    <message>
+        <source>Any OpenAI-compatible endpoint (POST /chat/completions) with streaming (SSE) will work.</source>
+        <translation>Подойдёт любой OpenAI-совместимый endpoint (POST /chat/completions) со стримингом (SSE).</translation>
+    </message>
+    <message>
+        <source>Tools require function calling support in the model (e.g. deepseek-chat, gpt-4o).</source>
+        <translation>Для инструментов модель должна поддерживать function calling (например, deepseek-chat, gpt-4o).</translation>
+    </message>
+    <message>
+        <source>A larger context window is better for long sessions; the limit is configurable in settings.</source>
+        <translation>Для длинных сессий лучше большее контекстное окно; лимит настраивается в настройках.</translation>
+    </message>
+    <message>
+        <source>Local: run Ollama and point the profile at http://localhost:11434/v1 with your model name.</source>
+        <translation>Локально: запустите Ollama и укажите в профиле http://localhost:11434/v1 и имя вашей модели.</translation>
+    </message>
+</context>
+<context>
+    <name>NauAIAssistantSettingsDialog</name>
+    <message>
+        <source>AI Assistant Settings</source>
+        <translation>Настройки AI-ассистента</translation>
+    </message>
+    <message>
+        <source>Base URL</source>
+        <translation>Базовый URL</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>Модель</translation>
+    </message>
+    <message>
+        <source>API Key</source>
+        <translation>API-ключ</translation>
+    </message>
+    <message>
+        <source>Context token limit</source>
+        <translation>Лимит токенов контекста</translation>
+    </message>
+    <message>
+        <source>Test connection</source>
+        <translation>Проверить соединение</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Дублировать</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation>Быстро</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Сбалансированно</translation>
+    </message>
+    <message>
+        <source>Creative</source>
+        <translation>Творчески</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Quality</source>
+        <translation>Качество</translation>
+    </message>
+    <message>
+        <source>New Profile</source>
+        <translation>Новый профиль</translation>
+    </message>
+    <message>
+        <source> (copy)</source>
+        <translation> (копия)</translation>
+    </message>
+    <message>
+        <source>Profiles</source>
+        <translation>Профили</translation>
+    </message>
+    <message>
+        <source>Remove profile</source>
+        <translation>Удалить профиль</translation>
+    </message>
+    <message>
+        <source>Remove profile &quot;%1&quot;? Its API key will be deleted from the system credential store.</source>
+        <translation>Удалить профиль &quot;%1&quot;? Его API-ключ будет удалён из системного хранилища учётных данных.</translation>
+    </message>
+    <message>
+        <source>Duplicated profile &quot;%1&quot;; its API key was copied.</source>
+        <translation>Профиль &quot;%1&quot; продублирован; его API-ключ скопирован.</translation>
+    </message>
+    <message>
+        <source>Testing connection...</source>
+        <translation>Проверка соединения...</translation>
+    </message>
+    <message>
+        <source>Connection OK.</source>
+        <translation>Соединение установлено.</translation>
+    </message>
+    <message>
+        <source>Profile parameters</source>
+        <translation>Параметры профиля</translation>
+    </message>
+</context>
+<context>
     <name>NauAboutDialog</name>
     <message>
         <source>About %1</source>
@@ -297,10 +695,6 @@
         <translation>Сборка завершена успешно</translation>
     </message>
     <message>
-        <source>Build failed</source>
-        <translation>Сборка завершилась с ошибкой</translation>
-    </message>
-    <message>
         <source>None</source>
         <translation>Без действий</translation>
     </message>
@@ -311,6 +705,70 @@
     <message>
         <source>&lt;img src=&quot;:/UI/icons/compilation/warning-tri-yellow.svg&quot;&gt;Unable to publish this project for its sources out of a date.&lt;br/&gt;To recompile the sources, please restart the editor</source>
         <translation type="unfinished">&lt;img src=&quot;:/UI/icons/compilation/warning-tri-yellow.svg&quot;&gt; Невозможно опубликовать этот проект, так как его исходники устарели. Для перекомпиляции исходников, пожалуйста, перезапустите редактор</translation>
+    </message>
+    <message>
+        <source>Open build folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build failed. See Console for details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preparing build</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Configuring project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compiling sources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compiling assets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying binaries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Packing assets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writing package</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying resources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying configuration</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finishing build</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> — %1/%2 MiB (%3%)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> — %1/%2 files (%3%)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelling build...</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -447,7 +905,7 @@ Proceed?</source>
 <context>
     <name>NauEditorSplashScreen</name>
     <message>
-        <source>Nau Engine %1 2023-2024
+        <source>Nau Engine %1 2023-2026
 All rights reserved</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1037,6 +1495,10 @@ All rights reserved</source>
     <message>
         <source>Project %1 at %2 already exists!</source>
         <translation>Проект %1 расположенный в %2 уже существует!</translation>
+    </message>
+    <message>
+        <source>Template:</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1969,10 +2431,6 @@ All rights reserved</source>
         <translation>Создать</translation>
     </message>
     <message>
-        <source>To begin animating GameObject, create an animation clip.</source>
-        <translation>Чтобы начать анимацию игрового объекта, создайте анимационный клип.</translation>
-    </message>
-    <message>
         <source>sec</source>
         <translation>сек</translation>
     </message>
@@ -2015,6 +2473,26 @@ All rights reserved</source>
     <message>
         <source>Outliner</source>
         <translation>Структура</translation>
+    </message>
+    <message>
+        <source>Material Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AI Assistant</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a GameObject to begin animating.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create an animation clip to begin animating this GameObject.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy code</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

@@ -43,6 +43,8 @@ public:
 
     NauShortcutHub* shortcutHub() const noexcept override;
 
+    void registerDockWidgetInViewMenu(ads::CDockWidget* dockWidget) const override;
+
 protected:
     NauWorldOutlinerWidget* outliner() const noexcept override;
     NauInspectorPage* inspector() const noexcept override;

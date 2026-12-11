@@ -70,6 +70,11 @@ NauLoggerRef NauLog::buildLogger()
     return *m_loggerBuild;
 }
 
+NauEngineEngineLogger& NauLog::engineLogger()
+{
+    return m_loggerEngine;
+}
+
 NauLogModel& NauLog::editorLogModel()
 {
     return m_editorLogModel;

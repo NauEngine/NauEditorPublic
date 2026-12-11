@@ -32,4 +32,8 @@ public:
     virtual NauCameraControllerInterfacePtr sceneCameraController() const noexcept = 0;
 
     virtual PXR_NS::UsdPrim createPrim(const PXR_NS::SdfPath& parentPath, const PXR_NS::TfToken& name, const PXR_NS::TfToken& typeName, bool isComponent, std::string& uniquePath) = 0;
+
+    // Undo-safe scene mutations (used by the AI assistant tools).
+    virtual void removePrim(const std::string& path) = 0;
+    virtual void setPrimProperty(const std::string& path, const std::string& propName, const std::string& valueString) = 0;
 };

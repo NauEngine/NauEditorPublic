@@ -26,7 +26,14 @@
 #include "nau/editor-engine/nau_editor_engine_services.hpp"
 #include "viewport/nau_outline_manager.hpp"
 
+#include <pxr/base/gf/vec2d.h>
+#include <pxr/base/gf/vec3d.h>
+#include <pxr/base/gf/vec4d.h>
+
 #include <unordered_set>
+#include <vector>
+#include <cctype>
+#include <cstdlib>
 
 
 // ** Helpers
@@ -605,6 +612,89 @@ PXR_NS::UsdPrim NauUsdSceneEditor::createPrim(const PXR_NS::SdfPath& parentPath,
     m_sceneUndoRedoSystem->addCommand<NauCommandCreateUsdPrim>(uniquePath, typeName, name, initialTransform, isComponent);
 
     return usdSceneManager->currentScene()->GetPrimAtPath(PXR_NS::SdfPath(uniquePath));
+}
+
+void NauUsdSceneEditor::removePrim(const std::string& path)
+{
+    m_sceneUndoRedoSystem->addCommand<NauCommandRemoveUsdPrim>(path);
+}
+
+void NauUsdSceneEditor::setPrimProperty(const std::string& path, const std::string& propName, const std::string& valueString)
+{
+    PXR_NS::VtValue value;
+
+    // Vector values: "(x, y)" / "(x, y, z)" / "(x, y, z, w)" -> GfVec.
+    // Needed to move objects (xformOp:translate) and similar non-scalar properties.
+    if (valueString.size() >= 2 && valueString.front() == '(' && valueString.back() == ')') {
+        std::vector<double> numbers;
+        const std::string inner = valueString.substr(1, valueString.size() - 2);
+        size_t pos = 0;
+        bool parseOk = true;
+        while (pos <= inner.size() && parseOk) {
+            const size_t comma = inner.find(',', pos);
+            const std::string token = inner.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+            char* end = nullptr;
+            const double d = std::strtod(token.c_str(), &end);
+            parseOk = end != token.c_str();
+            while (end != nullptr && *end == ' ') {
+                ++end;
+            }
+            parseOk = parseOk && (end == nullptr || *end == '\0');
+            if (parseOk) {
+                numbers.push_back(d);
+            }
+            if (comma == std::string::npos) {
+                break;
+            }
+            pos = comma + 1;
+        }
+
+        if (parseOk && numbers.size() == 2) {
+            value = PXR_NS::VtValue(PXR_NS::GfVec2d(numbers[0], numbers[1]));
+        } else if (parseOk && numbers.size() == 3) {
+            value = PXR_NS::VtValue(PXR_NS::GfVec3d(numbers[0], numbers[1], numbers[2]));
+        } else if (parseOk && numbers.size() == 4) {
+            value = PXR_NS::VtValue(PXR_NS::GfVec4d(numbers[0], numbers[1], numbers[2], numbers[3]));
+        } else if (parseOk) {
+            NED_WARNING("Unsupported vector size {} for property {} on {}", numbers.size(), propName, path);
+            return;
+        } else {
+            NED_WARNING("Failed to parse vector value '{}' for property {} on {}", valueString, propName, path);
+            return;
+        }
+
+        m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty>(
+            PXR_NS::SdfPath(path), PXR_NS::TfToken(propName), value);
+        return;
+    }
+
+    if (valueString == "true") {
+        value = PXR_NS::VtValue(true);
+    } else if (valueString == "false") {
+        value = PXR_NS::VtValue(false);
+    } else {
+        bool isInteger = !valueString.empty();
+        for (char ch : valueString) {
+            if (!std::isdigit(static_cast<unsigned char>(ch)) && ch != '-') {
+                isInteger = false;
+                break;
+            }
+        }
+        if (isInteger) {
+            value = PXR_NS::VtValue(std::stoi(valueString));
+        } else {
+            char* end = nullptr;
+            const double d = std::strtod(valueString.c_str(), &end);
+            if (end != nullptr && *end == '\0' && end != valueString.c_str()) {
+                value = PXR_NS::VtValue(d);
+            } else {
+                value = PXR_NS::VtValue(valueString);
+            }
+        }
+    }
+
+    m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty>(
+        PXR_NS::SdfPath(path), PXR_NS::TfToken(propName), value);
 }
 
 void NauUsdSceneEditor::addPrimsFromOther(const std::vector<PXR_NS::UsdPrim>& prims)

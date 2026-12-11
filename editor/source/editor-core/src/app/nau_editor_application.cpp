@@ -33,7 +33,7 @@
 
 #if !defined(NAU_EDITOR_MODULES_LIST)
     #define NAU_EDITOR_MODULES_LIST "NauSceneEditor,NauGuiEditor,NauAnimationClipEditor,NauAssetProcessor,"\
-                                    "NauAudioEditor,NauInputEditor,NauMaterialEditor,NauVFXEditor,NauPhysicsEditor"
+                                    "NauAudioEditor,NauInputEditor,NauMaterialEditor,NauVFXEditor,NauPhysicsEditor,NauAIAssistant"
 #endif
 
 #define NED_BUILD_INFO(...) NauLog::buildLogger().logMessage(NauEngineLogLevel::Info, __FUNCTION__, __FILE__, static_cast<unsigned>(__LINE__), __VA_ARGS__)
