@@ -32,7 +32,7 @@ public:
     static void copyToClipboard(const QModelIndexList& indexes);
     static void cutToClipboard(const QModelIndexList& indexes);
     // Keeps the clipboard unchanged on failure.
-    static bool pasteFromClipboard(const QModelIndex& parent);
+    static bool pasteFromClipboard(const QModelIndex& parent, QString* invalidSourceMeta = nullptr);
 
     // Moves each item to trash intact; rolls back completed moves on failure.
     static bool moveToTrash(const QStringList& paths);
@@ -41,7 +41,7 @@ public:
     static bool moveAssetsToTrash(const QStringList& paths);
 
     // Moves directory contents as individual files; rolls back completed steps on failure.
-    static bool movePaths(const QStringList& srcPaths, const QString& dstDir);
+    static bool movePaths(const QStringList& srcPaths, const QString& dstDir, QString* invalidSourceMeta = nullptr);
 
     // Returns the declared source path, even if missing; empty means no source.
     static QString assetSourcePath(const QString& path);
@@ -49,17 +49,12 @@ public:
     // Finds other meta files referencing the same source, excluding ignored paths.
     static QStringList assetsSharingSource(const QString& path, const QStringList& ignored = {});
 
-    static void duplicate(const QModelIndexList& indexes);
-    static bool copyPath(const QString& srcPath, const QString& dstDir);
+    static void duplicate(const QModelIndexList& indexes, QString* invalidSourceMeta = nullptr);
+    static bool copyPath(const QString& srcPath, const QString& dstDir, QString* invalidSourceMeta = nullptr);
 
     // Returns available file name if specified exists.
     // New file name is generated via generateFileName().
     static QString generateFileNameIfExists(const QString& absFilePath);
-
-    // Copy directory from src to dst with respect to src structure.
-    // Set overwrite if directory/file should be replaced if it does exist in dst directory.
-    // Returns false on failure on any item's copying.
-    static bool copyPathRecursively(const QString& src, const QString& dst, bool overwrite = false);
 
     // Appends the counter to baseFileName with respect to extension and file name.
     // 'some file.txt' -> some file(1).txt'
@@ -70,12 +65,11 @@ private:
     static AssetMetaOperations m_assetMetaOperations;
 
     static bool isAssetMetaFile(const QString& path);
-    static bool checkSourceDependencies(const QStringList& paths, const QString& dstDir = {});
+    static bool checkSourceDependencies(const QStringList& paths, const QString& dstDir = {}, QString* invalidSourceMeta = nullptr);
 
     static QString cutOperationMimeType();
     static QByteArray copyDropEffectData();
     static QByteArray cutDropEffectData();
 
     static QMimeData* prepareCopyCut(const QModelIndexList& indexes);
-
 };
