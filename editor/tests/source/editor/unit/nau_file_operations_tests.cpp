@@ -51,6 +51,13 @@ namespace
                     return QString::fromUtf8(readFile(metaFilePath).split('\n').front());
                 },
                 tempDir.path(),
+                [this](const QString& metaPath, const QString& newMetaPath, const QString& newSourcePath) {
+                    if (failPairCopy) return false;
+
+                    const QString sourcePath = NauFileOperations::assetSourcePath(metaPath);
+                    return QFile::copy(sourcePath, newSourcePath)
+                        && createMetaFile(newMetaPath, QFileInfo{newSourcePath}.fileName().toUtf8());
+                },
             });
         }
 
@@ -60,6 +67,7 @@ namespace
         }
 
         QTemporaryDir tempDir;
+        bool failPairCopy = false;
     };
 }
 
@@ -614,4 +622,58 @@ TEST_F(NauFileOperationsAssetTests, moveRejectsFoldersWhenTheirRelativeSourceLin
     EXPECT_TRUE(QFileInfo::exists(metaFolder + "/asset.nausd"));
     EXPECT_TRUE(QFileInfo::exists(sourceFolder + "/asset.png"));
     EXPECT_TRUE(QDir{destination}.entryList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty());
+}
+
+TEST_F(NauFileOperationsAssetTests, copyPathCopiesDeclaredSourceAndFindsFreePairName)
+{
+    const QString meta = tempDir.filePath("assets/alias.png.nausd");
+    const QString source = tempDir.filePath("sources/texture.png");
+    const QString destination = tempDir.filePath("destination");
+    ASSERT_TRUE(createFile(source));
+    ASSERT_TRUE(createMetaFile(meta, "../sources/texture.png"));
+    ASSERT_TRUE(createFile(destination + "/texture.png.nausd"));
+
+    ASSERT_TRUE(NauFileOperations::copyPath(meta, destination));
+
+    EXPECT_EQ(readFile(destination + "/texture(1).png"), readFile(source));
+    EXPECT_EQ(readFile(destination + "/texture(1).png.nausd"), QByteArray("texture(1).png"));
+    EXPECT_EQ(readFile(destination + "/texture.png.nausd"), QByteArray("nau"));
+}
+
+TEST_F(NauFileOperationsAssetTests, copyPathDoesNotCopyOnlyMetaWhenPairCopyFails)
+{
+    const QString meta = tempDir.filePath("texture.png.nausd");
+    const QString destination = tempDir.filePath("destination");
+    ASSERT_TRUE(createFile(tempDir.filePath("texture.png")));
+    ASSERT_TRUE(createMetaFile(meta, "texture.png"));
+    ASSERT_TRUE(QDir().mkpath(destination));
+    failPairCopy = true;
+
+    EXPECT_FALSE(NauFileOperations::copyPath(meta, destination));
+    EXPECT_TRUE(QDir(destination).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty());
+}
+
+TEST_F(NauFileOperationsAssetTests, copyPathRejectsFolderWithExternalSource)
+{
+    const QString sourceDir = tempDir.filePath("folder");
+    const QString destination = tempDir.filePath("destination");
+    ASSERT_TRUE(createFile(tempDir.filePath("texture.png")));
+    ASSERT_TRUE(createMetaFile(sourceDir + "/texture.png.nausd", "../texture.png"));
+    ASSERT_TRUE(QDir().mkpath(destination));
+
+    EXPECT_FALSE(NauFileOperations::copyPath(sourceDir, destination));
+    EXPECT_FALSE(QFileInfo::exists(destination + "/folder"));
+}
+
+TEST_F(NauFileOperationsAssetTests, copyPathPreservesLinksWithinCopiedFolder)
+{
+    const QString sourceDir = tempDir.filePath("folder");
+    const QString destination = tempDir.filePath("destination");
+    ASSERT_TRUE(createFile(sourceDir + "/texture.png"));
+    ASSERT_TRUE(createMetaFile(sourceDir + "/meta/texture.png.nausd", "../texture.png"));
+    ASSERT_TRUE(QDir().mkpath(destination));
+
+    ASSERT_TRUE(NauFileOperations::copyPath(sourceDir, destination));
+    EXPECT_TRUE(QFileInfo{destination + "/folder/texture.png"}.isFile());
+    EXPECT_EQ(readFile(destination + "/folder/meta/texture.png.nausd"), QByteArray("../texture.png"));
 }

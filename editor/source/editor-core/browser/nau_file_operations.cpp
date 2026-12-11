@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 #include <QClipboard>
 #include <QMimeData>
+#include <QSet>
 #include <QUrl>
 #include <QDirIterator>
 
@@ -215,22 +216,8 @@ bool NauFileOperations::pasteFromClipboard(const QModelIndex& parent)
         result = movePaths(srcPaths, dstPath.absolutePath());
     } else {
         for (const QString& srcPath : srcPaths) {
-            const bool isDir = QFileInfo{srcPath}.isDir();
-            if (isDir && pathInside(srcPath, dstPath.absolutePath())) {
-                result = false;
-                continue;
-            }
-
-            if (!isDir && duplicateAssetPair(srcPath, dstPath.absolutePath())) {
-                continue;
-            }
-
-            const QString dstFileName = generateFileNameIfExists(
-                dstPath.absoluteFilePath(QFileInfo{srcPath}.fileName()));
-            const bool copied = isDir ? copyPathRecursively(srcPath, dstFileName)
-                                      : QFile::copy(srcPath, dstFileName);
-            if (!copied) {
-                NED_ERROR("Failed to copy {} to {}", srcPath.toUtf8().constData(), dstFileName.toUtf8().constData());
+            if (!copyPath(srcPath, dstPath.absolutePath())) {
+                NED_ERROR("Failed to copy {} to {}", srcPath.toUtf8().constData(), dstPath.absolutePath().toUtf8().constData());
                 result = false;
             }
         }
@@ -246,21 +233,9 @@ void NauFileOperations::duplicate(const QModelIndexList& indexes)
 {
     for (const auto& index : indexes) {
         const QString srcPath = index.data(NauProjectBrowserFileSystemModel::FilePathRole).toString();
-        const NauDir dstPath = QFileInfo{srcPath}.absoluteDir();
-        const QString dstFileName = generateFileNameIfExists(srcPath);
-
-        if (duplicateAssetPair(srcPath, dstPath.absolutePath())) {
-            continue;
-        }
-
-        const bool result = QFileInfo{srcPath}.isDir()
-            ? copyPathRecursively(srcPath, dstFileName)
-            : QFile::copy(srcPath, dstFileName);
-
-        if (!result) {
-            NED_ERROR("Failed to duplicate {} to {}", srcPath.toUtf8().constData(), dstFileName.toUtf8().constData());
-        } else {
-            NED_TRACE("Duplicated {} to {}", srcPath.toUtf8().constData(), dstFileName.toUtf8().constData());
+        const QString dstDir = QFileInfo{srcPath}.absolutePath();
+        if (!copyPath(srcPath, dstDir)) {
+            NED_ERROR("Failed to duplicate {} in {}", srcPath.toUtf8().constData(), dstDir.toUtf8().constData());
         }
     }
 }
@@ -282,34 +257,76 @@ QString NauFileOperations::generateFileNameIfExists(const QString& absFilePath)
     return result;
 }
 
-bool NauFileOperations::duplicateAssetPair(const QString& srcMetaPath, const QString& dstDir)
+bool NauFileOperations::copyPath(const QString& srcPath, const QString& dstDir)
 {
+    const QFileInfo srcInfo{srcPath};
+    const NauDir destination{dstDir};
+    const QString dstPath = generateFileNameIfExists(destination.absoluteFilePath(srcInfo.fileName()));
+
+    if (srcInfo.isDir()) {
+        const QDir source{srcInfo.absoluteFilePath()};
+        const QDir copy{dstPath};
+        if (pathInside(source.absolutePath(), destination.absolutePath())) {
+            return false;
+        }
+
+        QStringList metaFiles;
+        QSet<QString> files;
+        QDirIterator entries(source.absolutePath(), QDir::Files,
+            QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
+        while (entries.hasNext()) {
+            const QString path = entries.next();
+#ifdef Q_OS_WIN
+            files.insert(path.toCaseFolded());
+#else
+            files.insert(path);
+#endif
+            if (isAssetMetaFile(path)) {
+                metaFiles << path;
+            }
+        }
+
+        for (const QString& meta : metaFiles) {
+            const QString link = m_assetMetaOperations.sourcePath ? m_assetMetaOperations.sourcePath(meta) : QString();
+            if (link.isEmpty()) continue;
+
+            const QString sourcePath = resolveSourcePath(meta, link);
+            const QString copiedMeta = copy.absoluteFilePath(source.relativeFilePath(meta));
+            const QString copiedSource = copy.absoluteFilePath(source.relativeFilePath(sourcePath));
+#ifdef Q_OS_WIN
+            const bool sourceIsCopied = files.contains(sourcePath.toCaseFolded());
+#else
+            const bool sourceIsCopied = files.contains(sourcePath);
+#endif
+            if (!sourceIsCopied || QFileInfo{resolveSourcePath(copiedMeta, link)} != QFileInfo{QDir::cleanPath(copiedSource)}) {
+                NED_WARNING("Unable to copy {}: source link in {} would not point to a copied file",
+                    srcPath.toUtf8().constData(), meta.toUtf8().constData());
+                return false;
+            }
+        }
+
+        return copyPathRecursively(srcPath, dstPath);
+    }
+
+    const QString sourcePath = assetSourcePath(srcPath);
+    if (sourcePath.isEmpty()) {
+        return QFile::copy(srcPath, dstPath);
+    }
+
+    const QFileInfo sourceInfo{sourcePath};
+    if (!sourceInfo.isFile() || !m_assetMetaOperations.duplicatePair) {
+        return false;
+    }
+
     static const QString metaExtension = QStringLiteral(".nausd");
-    if (!srcMetaPath.endsWith(metaExtension)) {
-        return false;
+    QString dstSourceName = sourceInfo.fileName();
+    while (QFileInfo::exists(destination.absoluteFilePath(dstSourceName))
+        || QFileInfo::exists(destination.absoluteFilePath(dstSourceName + metaExtension))) {
+        dstSourceName = generateFileName(dstSourceName);
     }
 
-    const QString srcSourcePath = QString(srcMetaPath).chopped(metaExtension.size());
-    const QFileInfo srcSourceInfo{srcSourcePath};
-    if (!srcSourceInfo.exists() || srcSourceInfo.isDir()) {
-        // Not a paired meta (e.g. a self-contained material).
-        return false;
-    }
-
-    const QString newSourcePath = generateFileNameIfExists(NauDir{dstDir}.absoluteFilePath(srcSourceInfo.fileName()));
-    const QString newMetaPath = newSourcePath + metaExtension;
-    if (QFile::exists(newMetaPath)) {
-        return false;
-    }
-
-    if (!m_assetMetaOperations.duplicatePair
-        || !m_assetMetaOperations.duplicatePair(srcMetaPath, newMetaPath, newSourcePath))
-    {
-        return false;
-    }
-
-    NED_TRACE("Duplicated asset {} to {}", srcMetaPath.toUtf8().constData(), newMetaPath.toUtf8().constData());
-    return true;
+    const QString newSourcePath = destination.absoluteFilePath(dstSourceName);
+    return m_assetMetaOperations.duplicatePair(srcPath, newSourcePath + metaExtension, newSourcePath);
 }
 
 QString NauFileOperations::cutOperationMimeType()

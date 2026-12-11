@@ -50,6 +50,7 @@ public:
     static QStringList assetsSharingSource(const QString& path, const QStringList& ignored = {});
 
     static void duplicate(const QModelIndexList& indexes);
+    static bool copyPath(const QString& srcPath, const QString& dstDir);
 
     // Returns available file name if specified exists.
     // New file name is generated via generateFileName().
@@ -77,5 +78,4 @@ private:
 
     static QMimeData* prepareCopyCut(const QModelIndexList& indexes);
 
-    static bool duplicateAssetPair(const QString& srcMetaPath, const QString& dstDir);
 };
