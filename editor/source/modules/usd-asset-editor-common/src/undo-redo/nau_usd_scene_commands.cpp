@@ -298,14 +298,6 @@ NauCommandChangeUsdPrimAssetReference::NauCommandChangeUsdPrimAssetReference(pxr
     }
 }
 
-NauCommandChangeUsdPrimAssetReference::NauCommandChangeUsdPrimAssetReference(pxr::UsdStageRefPtr scene, const PXR_NS::SdfPath& path, const PXR_NS::VtValue& initialValue, const PXR_NS::VtValue& newValue)
-    : NauAbstractUsdSceneCommand(scene)
-    , m_path(path)
-    , m_value(newValue)
-    , m_initialValue(initialValue)
-{
-}
-
 void NauCommandChangeUsdPrimAssetReference::execute()
 {
     setPrimReference(m_value);
@@ -315,19 +307,21 @@ void NauCommandChangeUsdPrimAssetReference::execute()
 
 void NauCommandChangeUsdPrimAssetReference::undo()
 {
-    if (m_initialValue.IsHolding<pxr::SdfReference>()) {
-        setPrimReference(m_initialValue);
-    } else {
-        auto prim = m_currentScene->GetPrimAtPath(m_path);
-        // Clearing first triggers the resync that refreshes mesh geometry.
-        prim.GetReferences().ClearReferences();
-        if (m_initialValue.IsEmpty()) {
-            prim.ClearMetadata(pxr::TfToken("references"));
-        } else {
-            prim.SetMetadata(pxr::TfToken("references"), m_initialValue);
-        }
-        prim.Load();
+    auto prim = m_currentScene->GetPrimAtPath(m_path);
+    if (!prim.IsValid()) {
+        return;
     }
+
+    // Clearing first triggers the resync that refreshes mesh geometry.
+    prim.GetReferences().ClearReferences();
+
+    const pxr::TfToken references("references");
+    if (m_initialValue.IsEmpty()) {
+        prim.ClearMetadata(references);
+    } else {
+        prim.SetMetadata(references, m_initialValue);
+    }
+    prim.Load();
 
     NED_DEBUG("Undo asset reference changing command, path: {}", m_path.GetString());
 }
