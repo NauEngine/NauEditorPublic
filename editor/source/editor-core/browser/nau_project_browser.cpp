@@ -223,9 +223,13 @@ NauProjectBrowser::NauProjectBrowser(NauShortcutHub* shortcutHub, NauWidget* par
         });
 
         setCursor(Qt::CursorShape::BusyCursor);
-        if (!NauFileOperations::pasteFromClipboard(parent)) {
-            QMessageBox::warning(this, tr("NauEditor"),
-                tr("Failed to paste the item(s). They may be in use, or the items with the same names already exist in the destination folder."));
+        QString invalidSourceMeta;
+        if (!NauFileOperations::pasteFromClipboard(parent, &invalidSourceMeta)) {
+            const QString message = invalidSourceMeta.isEmpty()
+                ? tr("Failed to paste the item(s). They may be in use, or the items with the same names already exist in the destination folder.")
+                : tr("Cannot paste the selected items. The source link in this metafile cannot be preserved.\n\"%1\"")
+                    .arg(QDir::toNativeSeparators(invalidSourceMeta));
+            QMessageBox::warning(this, tr("NauEditor"), message);
         }
     });
 
@@ -244,7 +248,13 @@ NauProjectBrowser::NauProjectBrowser(NauShortcutHub* shortcutHub, NauWidget* par
         });
 
         setCursor(Qt::CursorShape::BusyCursor);
-        NauFileOperations::duplicate(indexes);
+        QString invalidSourceMeta;
+        NauFileOperations::duplicate(indexes, &invalidSourceMeta);
+        if (!invalidSourceMeta.isEmpty()) {
+            QMessageBox::warning(this, tr("NauEditor"),
+                tr("Cannot duplicate the folder. The source referenced by this metafile would not be included in the copy.\n\"%1\"")
+                    .arg(QDir::toNativeSeparators(invalidSourceMeta)));
+        }
     });
 
     connect(m_fileOperationMenu.get(), &NauProjectBrowserFileOperationsMenu::eventRenameRequested,
