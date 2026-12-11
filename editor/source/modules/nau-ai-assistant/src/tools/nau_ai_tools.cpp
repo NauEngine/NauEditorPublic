@@ -9,7 +9,7 @@
 
 namespace Nau::AiTools
 {
-    void registerAllTools(ToolRegistry& registry, const std::string& projectRoot)
+    void registerAllTools(ToolRegistry& registry, const std::string& projectRoot, NauEditorInterface* mainEditor)
     {
         registerReadProjectFileTool(registry, projectRoot);
         registerWriteProjectFileTool(registry, projectRoot);
@@ -18,12 +18,13 @@ namespace Nau::AiTools
         registerSceneQueryTool(registry);
         registerBuildLogTool(registry);
         registerRuntimeLogTool(registry);
-        registerPlayGameTool(registry);
-        registerStopGameTool(registry);
+        registerPlayGameTool(registry, mainEditor);
+        registerStopGameTool(registry, mainEditor);
         registerAskUserTool(registry);
         registerSceneCreateObjectTool(registry);
         registerSceneDeleteObjectTool(registry);
         registerSceneSetPropertyTool(registry);
+        registerSceneMoveObjectTool(registry);
         registerCreateComponentTool(registry, projectRoot);
         registerReadEngineApiTool(registry);
     }

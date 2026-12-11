@@ -24,9 +24,15 @@ NauApp::NauApp(int argc, char* argv[])
     QCommandLineOption ignoreProjectModules(QStringList() << "ignore-project-modules" << "ipm",
             QStringLiteral("Do not try to compile and load project modules"));
     parser.addOption(ignoreProjectModules);
+
+    QCommandLineOption projectPathOption(QStringList() << "project" << "p",
+            QStringLiteral("Open the project at the given path directly, skipping the project manager"),
+            QStringLiteral("path"));
+    parser.addOption(projectPathOption);
     parser.process(m_app);
 
      m_ignoreProjectModules = parser.isSet(ignoreProjectModules);
+     m_projectPath = parser.value(projectPathOption);
 }
 
 void NauApp::setStyleSheet(const QString& resourcePath)

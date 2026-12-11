@@ -209,4 +209,66 @@ namespace Nau::AiTools
 
         registry.registerTool(std::move(definition), std::move(executor));
     }
+    void registerSceneMoveObjectTool(ToolRegistry& registry)
+    {
+        ToolDefinition definition;
+        definition.name = "scene_move_object";
+        definition.description = "Moves a scene object to the given world position (undo-safe). "
+                                 "Always use this to move objects; never edit scene files for that.";
+        definition.parametersJsonSchema = R"json({
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "USD path of the object to move"},
+                "x": {"type": "number", "description": "Target X coordinate"},
+                "y": {"type": "number", "description": "Target Y coordinate"},
+                "z": {"type": "number", "description": "Target Z coordinate"}
+            },
+            "required": ["path", "x", "y", "z"]
+        })json";
+        definition.requiresConfirm = true;
+
+        ToolRegistry::Executor executor = [](const std::string& argumentsJson) {
+            ToolResult result;
+
+            auto* editor = sceneEditor();
+            if (editor == nullptr) {
+                result.isError = true;
+                result.content = "Scene editor is not available.";
+                return result;
+            }
+
+            QJsonParseError parseError;
+            const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(argumentsJson), &parseError);
+            if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+                result.isError = true;
+                result.content = "Invalid arguments JSON.";
+                return result;
+            }
+
+            const QJsonObject args = doc.object();
+            const std::string path = args.value("path").toString().toStdString();
+            const double x = args.value("x").toDouble();
+            const double y = args.value("y").toDouble();
+            const double z = args.value("z").toDouble();
+
+            if (path.empty()) {
+                result.isError = true;
+                result.content = "Object path is required.";
+                return result;
+            }
+
+            if (!editor->movePrim(path, x, y, z)) {
+                result.isError = true;
+                result.content = "Failed to move '" + path + "' (object not found).";
+                return result;
+            }
+
+            result.summary = "moved '" + path + "'";
+            result.content = "Scene object '" + path + "' moved to (" + std::to_string(x) + ", "
+                + std::to_string(y) + ", " + std::to_string(z) + ").";
+            return result;
+        };
+
+        registry.registerTool(std::move(definition), std::move(executor));
+    }
 }  // namespace Nau::AiTools

@@ -619,6 +619,33 @@ void NauUsdSceneEditor::removePrim(const std::string& path)
     m_sceneUndoRedoSystem->addCommand<NauCommandRemoveUsdPrim>(path);
 }
 
+bool NauUsdSceneEditor::movePrim(const std::string& path, double x, double y, double z)
+{
+    auto* usdSceneManager = dynamic_cast<NauUsdSceneManager*>(this->sceneManager().get());
+    if (usdSceneManager == nullptr || usdSceneManager->currentScene() == nullptr) {
+        return false;
+    }
+
+    const pxr::UsdPrim prim = usdSceneManager->currentScene()->GetPrimAtPath(pxr::SdfPath(path));
+    if (!prim.IsValid()) {
+        return false;
+    }
+
+    // Read the current transform matrix (identity if the prim has none), then
+    // replace only the translation component, keeping rotation and scale.
+    pxr::GfMatrix4d matrix(1.0);
+    if (const pxr::UsdAttribute attr = prim.GetAttribute(pxr::TfToken("xformOp:transform"))) {
+        attr.Get(&matrix);
+    }
+    const pxr::GfMatrix4d original = matrix;
+    matrix.SetTranslateOnly(pxr::GfVec3d(x, y, z));
+
+    const pxr::TfToken transformToken("xformOp:transform");
+    m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty, false>(
+        prim.GetPath(), transformToken, pxr::VtValue(original), pxr::VtValue(matrix));
+    return true;
+}
+
 void NauUsdSceneEditor::setPrimProperty(const std::string& path, const std::string& propName, const std::string& valueString)
 {
     PXR_NS::VtValue value;

@@ -9,6 +9,10 @@
 #include "themes/nau_theme.hpp"
 #include "project/nau_project_manager_window.hpp"
 
+#include <QDir>
+#include <QFileInfo>
+#include <QStringList>
+
 #include "nau/app/nau_editor_services.hpp"
 #include "nau/app/nau_splash_screen.hpp"
 #include "nau/compiler/nau_source_compiler.hpp"
@@ -127,6 +131,27 @@ int NauEditorApplication::execute()
 
 NauProjectPtr NauEditorApplication::loadProject()
 {
+    // A project path passed via --project opens directly, skipping the project manager.
+    if (m_app != nullptr && !m_app->projectPath().isEmpty()) {
+        const QString cliPath = m_app->projectPath();
+        // The path may point at the project folder or at the .nauproject file.
+        QString projectFilePath = cliPath;
+        if (QFileInfo(cliPath).isDir()) {
+            const QStringList files = QDir(cliPath).entryList({"*.nauproject"}, QDir::Files);
+            if (!files.isEmpty()) {
+                projectFilePath = cliPath + "/" + files.first();
+            }
+        }
+
+        NauProjectPtr cliProject = NauProject::load(NauProjectPath(projectFilePath.toUtf8().data()));
+        if (cliProject != nullptr && cliProject->path().isValid()) {
+            NauSettings::addRecentProjectPath(cliProject->path());
+            return cliProject;
+        }
+        NED_ERROR("Failed to load project from --project path: {}", cliPath.toStdString());
+        return nullptr;
+    }
+
     NauProjectPtr project(nullptr);
     NauProjectManagerWindow projectWindow(nullptr);
     projectWindow.connect(&projectWindow, &NauProjectManagerWindow::eventLoadProject, [&project](NauProjectPtr loadedProject) {

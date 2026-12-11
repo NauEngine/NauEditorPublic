@@ -588,7 +588,7 @@ void NauAIAssistantPanel::buildUi()
 void NauAIAssistantPanel::buildSession()
 {
     m_toolRegistry = std::make_shared<ToolRegistry>();
-    Nau::AiTools::registerAllTools(*m_toolRegistry, m_projectRoot);
+    Nau::AiTools::registerAllTools(*m_toolRegistry, m_projectRoot, m_mainEditor);
 
     // Screenshot tool needs the editor interface (viewport access).
     Nau::AiTools::registerScreenshotViewportTool(*m_toolRegistry, m_mainEditor);
