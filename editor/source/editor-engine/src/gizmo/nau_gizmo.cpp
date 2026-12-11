@@ -416,6 +416,16 @@ nau::math::vec3 NauTranslateGizmo::calculateDelta(const nau::math::vec2& delta, 
 
 NauGizmoAbstract::Axes NauTranslateGizmo::detectHoveredAxes(nau::math::vec2 screenPoint)
 {
+    const auto cameraManager = Nau::EditorEngine().cameraManager();
+    if (!cameraManager) {
+        return Axes::None;
+    }
+
+    const auto activeCamera = cameraManager->activeCamera();
+    if (!activeCamera) {
+        return Axes::None;
+    }
+
     const nau::math::vec3 center = m_basis3d.getCol3().getXYZ();
     const nau::math::vec3 axisX = Vectormath::SSE::normalize(m_basis3d.getCol0().getXYZ()) * m_axesLength3d;
     const nau::math::vec3 axisY = Vectormath::SSE::normalize(m_basis3d.getCol1().getXYZ()) * m_axesLength3d;
@@ -423,7 +433,8 @@ NauGizmoAbstract::Axes NauTranslateGizmo::detectHoveredAxes(nau::math::vec2 scre
 
     nau::math::vec3 rayOrigin, rayDirection;
     Nau::Utils::screenToWorld(screenPoint, rayOrigin, rayDirection);
-    const auto camera = Nau::EditorEngine().cameraManager()->activeCamera()->getWorldTransform().getMatrix();
+    const auto camera = activeCamera->getWorldTransform().getMatrix();
+    // The camera looks along its local -Z axis, as in screenToWorld().
     const auto cameraForward = -camera.getCol2().getXYZ();
     const auto centerOffset = center - rayOrigin;
     const float centerDepth = Vectormath::SSE::dot(centerOffset, cameraForward);
@@ -471,6 +482,11 @@ NauGizmoAbstract::Axes NauTranslateGizmo::detectHoveredAxes(nau::math::vec2 scre
     } axisHandles[] = {{Axes::AxisX, axisX}, {Axes::AxisY, axisY}, {Axes::AxisZ, axisZ}};
 
     for (const auto& axis : axisHandles) {
+        const float endDepth = centerDepth + Vectormath::SSE::dot(axis.offset, cameraForward);
+        if (centerDepth <= 0.0f || endDepth <= 0.0f) {
+            continue;
+        }
+
         nau::math::vec2 screenEnd;
         Nau::Utils::worldToScreen(center + axis.offset, screenEnd);
         const auto screenAxis = screenEnd - screenCenter;
@@ -481,11 +497,6 @@ NauGizmoAbstract::Axes NauTranslateGizmo::detectHoveredAxes(nau::math::vec2 scre
 
         if (!hitPlaneHandle) {
             return axis.axes;
-        }
-
-        const float endDepth = centerDepth + Vectormath::SSE::dot(axis.offset, cameraForward);
-        if (centerDepth <= 0.0f || endDepth <= 0.0f) {
-            continue;
         }
 
         // Interpolate inverse depth at the nearest point on the projected arrow shaft.
