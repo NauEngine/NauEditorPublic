@@ -50,7 +50,12 @@ namespace Nau::AiProfiles
             {QStringLiteral("openai"), QStringLiteral("OpenAI")},
             {QStringLiteral("ollama"), QStringLiteral("Ollama")},
             {QStringLiteral("anthropic"), QStringLiteral("Anthropic")},
-            {QStringLiteral("localhost"), QStringLiteral("Local Ollama")},
+            {QStringLiteral("openrouter"), QStringLiteral("OpenRouter")},
+            {QStringLiteral("groq"), QStringLiteral("Groq")},
+            {QStringLiteral("mistral"), QStringLiteral("Mistral")},
+            {QStringLiteral("xai"), QStringLiteral("xAI")},
+            {QStringLiteral("lmstudio"), QStringLiteral("LM Studio")},
+            {QStringLiteral("localhost"), QStringLiteral("Local")},
         };
         if (known.contains(label)) {
             return known.value(label);
@@ -158,23 +163,40 @@ namespace Nau::AiProfiles
             return;
         }
 
-        AiProfile deepseek;
-        deepseek.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        deepseek.name = QStringLiteral("DeepSeek");
-        deepseek.baseUrl = QStringLiteral("https://api.deepseek.com");
-        deepseek.model = QStringLiteral("deepseek-chat");
-        deepseek.quality = 1;
-        writeProfile(settings, deepseek);
+        // Well-known OpenAI-compatible endpoints shipped as ready-to-use presets.
+        // Only the API key is missing; users pick the provider they have access to.
+        const struct Preset
+        {
+            const char* name;
+            const char* baseUrl;
+            const char* model;
+        } presets[] = {
+            {"DeepSeek", "https://api.deepseek.com", "deepseek-chat"},
+            {"OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"},
+            {"Anthropic", "https://api.anthropic.com/v1", "claude-3-5-sonnet-latest"},
+            {"OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini"},
+            {"Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"},
+            {"Mistral", "https://api.mistral.ai/v1", "mistral-small-latest"},
+            {"xAI (Grok)", "https://api.x.ai/v1", "grok-2-1212"},
+            {"Local Ollama", "http://localhost:11434/v1", "llama3.2"},
+            {"Local LM Studio", "http://localhost:1234/v1", "local-model"},
+        };
 
-        AiProfile ollama;
-        ollama.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        ollama.name = QStringLiteral("Local Ollama");
-        ollama.baseUrl = QStringLiteral("http://localhost:11434/v1");
-        ollama.model = QStringLiteral("llama3.2");
-        ollama.quality = 1;
-        writeProfile(settings, ollama);
+        QString activeId;
+        for (const Preset& preset : presets) {
+            AiProfile profile;
+            profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            profile.name = QString::fromUtf8(preset.name);
+            profile.baseUrl = QString::fromUtf8(preset.baseUrl);
+            profile.model = QString::fromUtf8(preset.model);
+            profile.quality = 1;
+            writeProfile(settings, profile);
+            if (activeId.isEmpty()) {
+                activeId = profile.id;
+            }
+        }
 
-        setActiveProfileId(settings, deepseek.id);
+        setActiveProfileId(settings, activeId);
     }
 
 
