@@ -17,7 +17,7 @@ The editor uses `NAU_ROOT_DIR` when defined and otherwise reads the environment 
 
 Run PowerShell from the editor root. On fresh clones, run `git submodule update --init --recursive` in **both** repositories. Use VS 2022 x64, MSVC v143 and the Windows 10 SDK. Set `VCPKG_ROOT` to a bootstrapped vcpkg installation. Engine code generation needs Python 3.10+ with `cymbal` and `clang`, plus LLVM/libclang.
 
-CMake 3.31 supports the presets and the older CMake policies used by bundled dependencies. Point `CMAKE_PREFIX_PATH` at a Qt 6 MSVC kit with the [required components](cmake/defaults/Packages.cmake). Put the kit's `bin` on `PATH` for test discovery and execution.
+Use CMake 3.25 or newer: the presets use schema version 5 (3.25+) and the build calls `cmake_path()` (3.20+). Point `CMAKE_PREFIX_PATH` at a Qt 6 MSVC kit with the [required components](cmake/defaults/Packages.cmake). Put the kit's `bin` on `PATH` for test discovery and execution.
 
 ```powershell
 $engine = (Resolve-Path '../NauEnginePublic').Path
