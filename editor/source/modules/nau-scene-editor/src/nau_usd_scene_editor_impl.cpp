@@ -734,7 +734,13 @@ void NauUsdSceneEditor::setPrimProperty(const std::string& path, const std::stri
             }
         }
         if (isInteger) {
-            value = PXR_NS::VtValue(std::stoi(valueString));
+            char* end = nullptr;
+            const long parsed = std::strtol(valueString.c_str(), &end, 10);
+            if (end == valueString.c_str() || *end != '\0') {
+                NED_WARNING("Failed to parse integer '{}' for property {} on {}", valueString, propName, path);
+                return;
+            }
+            value = PXR_NS::VtValue(static_cast<int>(parsed));
         } else {
             char* end = nullptr;
             const double d = std::strtod(valueString.c_str(), &end);

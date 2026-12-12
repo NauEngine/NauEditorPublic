@@ -118,14 +118,14 @@ void AgentSession::setPersistencePath(const std::string& path)
 
     // Ensure a leading system prompt is present in the restored history.
     if (loaded.front().role != AgentMessage::Role::System) {
-    AgentMessage systemMessage;
-    systemMessage.role = AgentMessage::Role::System;
-    systemMessage.content = m_systemPrompt;
-    m_history.push_back(std::move(systemMessage));
-    persistHistory();
-}
+        AgentMessage systemMessage;
+        systemMessage.role = AgentMessage::Role::System;
+        systemMessage.content = m_systemPrompt;
+        loaded.insert(loaded.begin(), std::move(systemMessage));
+    }
 
     m_history = std::move(loaded);
+    persistHistory();
 }
 
 void AgentSession::persistHistory()
