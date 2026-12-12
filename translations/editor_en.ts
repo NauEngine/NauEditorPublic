@@ -457,6 +457,14 @@
         <source>Local: run Ollama and point the profile at http://localhost:11434/v1 with your model name.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>[Build finished successfully] Summarize the build result briefly for the user.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>[Build FAILED] Read get_build_log, find the errors, fix them in the code and rebuild until the build succeeds. Report what was broken and how you fixed it.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>NauAIAssistantSettingsDialog</name>
