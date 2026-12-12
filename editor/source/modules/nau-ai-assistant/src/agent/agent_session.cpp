@@ -44,7 +44,8 @@ namespace
                "counts), call ask_user instead of guessing. Ask at most 2-4 short questions per call. "
                "To change the scene (move, create, delete objects or set their properties) use the "
                "scene_* tools; never edit scene files on disk for that - the loaded scene state "
-               "wins over file edits and will overwrite them. "
+               "wins over file edits and will overwrite them. To move an object always call "
+               "scene_move_object with the target coordinates. "
                "Always respond in the same language the user writes in: if the user writes "
                "in Russian, answer in Russian; if in English, answer in English, and so on.";
     }

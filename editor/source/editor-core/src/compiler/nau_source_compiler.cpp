@@ -254,6 +254,11 @@ bool NauWinDllCompilerCpp::publishProject(const NauProject& project, std::vector
 
 bool NauWinDllCompilerCpp::compileProjectSource(const NauProject& project, std::vector<std::string>& logStrings, std::function<void(const QString&)> stageSink)
 {
+    return compileProjectSource(project, logStrings, std::move(stageSink), {}, {});
+}
+
+bool NauWinDllCompilerCpp::compileProjectSource(const NauProject& project, std::vector<std::string>& logStrings, std::function<void(const QString&)> stageSink, const std::function<bool()>& isCancelled, NauSourceCompiler::ProgressSink progressSink)
+{
     stageSink(tr("Compiling project scripts"));
     
     NauSourceCompilerConfig config;
@@ -266,7 +271,7 @@ bool NauWinDllCompilerCpp::compileProjectSource(const NauProject& project, std::
         "--project", config.projectRootDir,
         "--preset", "win_vs2022_x64_dll",
         "--config=" + config.configName
-        })) {
+        }, isCancelled, std::move(progressSink))) {
         stageSink(tr("Compiling done successfully"));
     } else {
         stageSink(tr("Compiling FAILED"));

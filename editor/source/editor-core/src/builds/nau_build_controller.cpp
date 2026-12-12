@@ -87,13 +87,13 @@ void NauBuildController::startBuild(const QString& configName)
         }, Qt::QueuedConnection);
     };
 
-    m_thread = QThread::create([settings, projectRootDir, buildTool, result, cancelFlag, progressSink]() {
+    m_thread = QThread::create([this, result, cancelFlag, progressSink]() {
         NauWinDllCompilerCpp compiler;
-        result->success = compiler.buildProject(
-            settings, projectRootDir, buildTool, result->logs,
-            [](const QString&) {},
-            [cancelFlag]() { return cancelFlag->load(); },
-            progressSink);
+        // Real compile of the game module ("compile" job). buildProject() is the
+        // publish flow: it skips sources compilation and only copies resources,
+        // which is useless for catching build errors.
+        result->success = compiler.compileProjectSource(m_project, result->logs,
+            [](const QString&) {}, [cancelFlag]() { return cancelFlag->load(); }, progressSink);
     });
 
     connect(m_thread, &QThread::finished, this, [this, result, cancelFlag]() {

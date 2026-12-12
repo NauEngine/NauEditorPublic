@@ -605,6 +605,14 @@ void NauAIAssistantPanel::buildSession()
         });
         connect(m_buildController.get(), &NauBuildController::eventBuildFinished, this, [this](bool success) {
             appendSystemNote(success ? tr("Build finished successfully.") : tr("Build failed. Check the build log."));
+            // Drive the dev loop: the agent reviews the log and fixes errors itself.
+            if (m_session != nullptr && !m_session->isBusy()) {
+                const QString directive = success
+                    ? tr("[Build finished successfully] Summarize the build result briefly for the user.")
+                    : tr("[Build FAILED] Read get_build_log, find the errors, fix them in the code "
+                         "and rebuild until the build succeeds. Report what was broken and how you fixed it.");
+                m_session->sendUserMessage(directive.toStdString());
+            }
         });
     }
 
