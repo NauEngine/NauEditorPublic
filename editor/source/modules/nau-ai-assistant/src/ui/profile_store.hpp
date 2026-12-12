@@ -53,6 +53,11 @@ namespace Nau::AiProfiles
             {QStringLiteral("groq"), QStringLiteral("Groq")},
             {QStringLiteral("mistral"), QStringLiteral("Mistral")},
             {QStringLiteral("xai"), QStringLiteral("xAI")},
+            {QStringLiteral("moonshot"), QStringLiteral("Moonshot")},
+            {QStringLiteral("dashscope"), QStringLiteral("Qwen")},
+            {QStringLiteral("qianfan"), QStringLiteral("Baidu ERNIE")},
+            {QStringLiteral("gigachat"), QStringLiteral("GigaChat")},
+            {QStringLiteral("generativelanguage"), QStringLiteral("Gemini")},
             {QStringLiteral("lmstudio"), QStringLiteral("LM Studio")},
             {QStringLiteral("localhost"), QStringLiteral("Local")},
         };
@@ -176,8 +181,16 @@ namespace Nau::AiProfiles
             {"Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"},
             {"Mistral", "https://api.mistral.ai/v1", "mistral-small-latest"},
             {"xAI (Grok)", "https://api.x.ai/v1", "grok-2-1212"},
+            {"Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-2.0-flash"},
+            {"GigaChat (Sber)", "https://gigachat.devices.sberbank.ru/api/v1/", "GigaChat"},
+            {"Qwen (Alibaba)", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus"},
+            {"Moonshot (Kimi)", "https://api.moonshot.cn/v1", "moonshot-v1-8k"},
+            {"Zhipu (GLM)", "https://open.bigmodel.cn/api/paas/v4/", "glm-4-flash"},
+            {"Baidu (ERNIE)", "https://qianfan.baidubce.com/v2", "ernie-4.0-8k"},
             {"Local Ollama", "http://localhost:11434/v1", "llama3.2"},
             {"Local LM Studio", "http://localhost:1234/v1", "local-model"},
+            {"Local vLLM", "http://localhost:8000/v1", "local-model"},
+            {"LocalAI", "http://localhost:8080/v1", "local-model"},
         };
 
         QString activeId;
