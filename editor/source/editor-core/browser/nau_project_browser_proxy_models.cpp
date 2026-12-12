@@ -3,6 +3,7 @@
 
 #include "nau_project_browser_proxy_models.hpp"
 #include "nau_assert.hpp"
+#include "nau_file_operations.hpp"
 #include "nau_log.hpp"
 #include "nau_plus_enum.hpp"
 #include "nau_project_browser_drag_context.hpp"
@@ -137,6 +138,22 @@ bool NauProjectFileSystemProxyModel::setData(const QModelIndex& index, const QVa
             }
 
             static const QString metaExtension = QStringLiteral(".nausd");
+            const auto renamePair = [](const QString& oldMetaPath, const QString& newMetaPath) {
+                const QString declaredSource = NauFileOperations::assetSourcePath(oldMetaPath);
+                const QFileInfo pairedSource{oldMetaPath.chopped(metaExtension.size())};
+                if (declaredSource.isEmpty() || QFileInfo{declaredSource} != pairedSource) {
+                    NED_WARNING("Unable to rename {}: its source does not match the paired file", oldMetaPath.toUtf8().constData());
+                    return false;
+                }
+
+                if (!NauFileOperations::assetsSharingSource(oldMetaPath).isEmpty()) {
+                    NED_WARNING("Unable to rename {}: its source is shared with another asset", oldMetaPath.toUtf8().constData());
+                    return false;
+                }
+
+                return Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>().renamePairedAsset(
+                    oldMetaPath.toStdString(), newMetaPath.toStdString());
+            };
             if (oldFilePath.endsWith(metaExtension)) {
                 // Renaming an asset meta file renames the whole asset: the paired source file is renamed
                 // as well and rebound inside the meta, so the asset keeps its uid and a single asset
@@ -149,8 +166,7 @@ bool NauProjectFileSystemProxyModel::setData(const QModelIndex& index, const QVa
                 {
                     return newFilePath == oldFilePath ||
                         (newFilePath.endsWith(metaExtension) && !QFile::exists(newFilePath) && !QFile::exists(newSourcePath) &&
-                            Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>().renamePairedAsset(
-                                oldFilePath.toStdString(), newFilePath.toStdString()));
+                            renamePair(oldFilePath, newFilePath));
                 }
             } else {
                 const QString oldMetaPath = oldFilePath + metaExtension;
@@ -160,8 +176,7 @@ bool NauProjectFileSystemProxyModel::setData(const QModelIndex& index, const QVa
                     const QString newMetaPath = newSourcePath + metaExtension;
                     return newSourcePath == oldFilePath ||
                         (!QFile::exists(newMetaPath) && !QFile::exists(newSourcePath) &&
-                            Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>().renamePairedAsset(
-                                oldMetaPath.toStdString(), newMetaPath.toStdString()));
+                            renamePair(oldMetaPath, newMetaPath));
                 }
             }
 

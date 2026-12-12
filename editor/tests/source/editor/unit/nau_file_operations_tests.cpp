@@ -51,6 +51,13 @@ namespace
                     return QString::fromUtf8(readFile(metaFilePath).split('\n').front());
                 },
                 tempDir.path(),
+                [this](const QString& metaPath, const QString& newMetaPath, const QString& newSourcePath) {
+                    if (failPairCopy) return false;
+
+                    const QString sourcePath = NauFileOperations::assetSourcePath(metaPath);
+                    return QFile::copy(sourcePath, newSourcePath)
+                        && createMetaFile(newMetaPath, QFileInfo{newSourcePath}.fileName().toUtf8());
+                },
             });
         }
 
@@ -60,6 +67,7 @@ namespace
         }
 
         QTemporaryDir tempDir;
+        bool failPairCopy = false;
     };
 }
 
@@ -276,7 +284,7 @@ TEST(NauFileOperationsTests, moveToTrashDirectoryWithContent)
     EXPECT_FALSE(QFileInfo::exists(dirPath));
 }
 
-TEST(NauFileOperationsTests, copyPathRecursively)
+TEST(NauFileOperationsTests, copyPathCopiesDirectoryTree)
 {
     // Arrange
     const QTemporaryDir tempDir;
@@ -285,25 +293,26 @@ TEST(NauFileOperationsTests, copyPathRecursively)
     const QString dstPath = tempDir.filePath("dst");
     ASSERT_TRUE(createFile(srcPath + "/file.txt"));
     ASSERT_TRUE(createFile(srcPath + "/sub/file.txt"));
+    ASSERT_TRUE(QDir().mkdir(dstPath));
 
     // Act
-    const bool result = NauFileOperations::copyPathRecursively(srcPath, dstPath);
+    const bool result = NauFileOperations::copyPath(srcPath, dstPath);
 
     // Assert
     EXPECT_TRUE(result);
-    EXPECT_TRUE(QFileInfo::exists(dstPath + "/file.txt"));
-    EXPECT_TRUE(QFileInfo::exists(dstPath + "/sub/file.txt"));
+    EXPECT_TRUE(QFileInfo::exists(dstPath + "/src/file.txt"));
+    EXPECT_TRUE(QFileInfo::exists(dstPath + "/src/sub/file.txt"));
     EXPECT_TRUE(QFileInfo::exists(srcPath + "/sub/file.txt"));
 }
 
-TEST(NauFileOperationsTests, copyPathRecursivelyNonExistentSource)
+TEST(NauFileOperationsTests, copyPathRejectsNonExistentSource)
 {
     // Arrange
     const QTemporaryDir tempDir;
     ASSERT_TRUE(tempDir.isValid());
 
     // Act
-    const bool result = NauFileOperations::copyPathRecursively(tempDir.filePath("missing"), tempDir.filePath("dst"));
+    const bool result = NauFileOperations::copyPath(tempDir.filePath("missing"), tempDir.path());
 
     // Assert
     EXPECT_FALSE(result);
@@ -610,8 +619,92 @@ TEST_F(NauFileOperationsAssetTests, moveRejectsFoldersWhenTheirRelativeSourceLin
     ASSERT_TRUE(createFile(sourceFolder + "/asset.png"));
     ASSERT_TRUE(QDir().mkdir(destination));
 
-    EXPECT_FALSE(NauFileOperations::movePaths({metaFolder, sourceFolder}, destination));
+    QString invalidSourceMeta;
+    EXPECT_FALSE(NauFileOperations::movePaths({metaFolder, sourceFolder}, destination, &invalidSourceMeta));
+    EXPECT_EQ(invalidSourceMeta, metaFolder + "/asset.nausd");
     EXPECT_TRUE(QFileInfo::exists(metaFolder + "/asset.nausd"));
     EXPECT_TRUE(QFileInfo::exists(sourceFolder + "/asset.png"));
     EXPECT_TRUE(QDir{destination}.entryList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty());
 }
+
+TEST_F(NauFileOperationsAssetTests, copyPathCopiesDeclaredSourceAndFindsFreePairName)
+{
+    const QString meta = tempDir.filePath("assets/alias.png.nausd");
+    const QString source = tempDir.filePath("sources/texture.png");
+    const QString destination = tempDir.filePath("destination");
+    ASSERT_TRUE(createFile(source));
+    ASSERT_TRUE(createMetaFile(meta, "../sources/texture.png"));
+    ASSERT_TRUE(createFile(destination + "/texture.png.nausd"));
+
+    ASSERT_TRUE(NauFileOperations::copyPath(meta, destination));
+
+    EXPECT_EQ(readFile(destination + "/texture(1).png"), readFile(source));
+    EXPECT_EQ(readFile(destination + "/texture(1).png.nausd"), QByteArray("texture(1).png"));
+    EXPECT_EQ(readFile(destination + "/texture.png.nausd"), QByteArray("nau"));
+}
+
+TEST_F(NauFileOperationsAssetTests, copyPathDoesNotCopyOnlyMetaWhenPairCopyFails)
+{
+    const QString meta = tempDir.filePath("texture.png.nausd");
+    const QString destination = tempDir.filePath("destination");
+    ASSERT_TRUE(createFile(tempDir.filePath("texture.png")));
+    ASSERT_TRUE(createMetaFile(meta, "texture.png"));
+    ASSERT_TRUE(QDir().mkpath(destination));
+    failPairCopy = true;
+
+    EXPECT_FALSE(NauFileOperations::copyPath(meta, destination));
+    EXPECT_TRUE(QDir(destination).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty());
+}
+
+TEST_F(NauFileOperationsAssetTests, copyPathRejectsFolderWithExternalSource)
+{
+    const QString sourceDir = tempDir.filePath("folder");
+    const QString destination = tempDir.filePath("destination");
+    ASSERT_TRUE(createFile(tempDir.filePath("texture.png")));
+    ASSERT_TRUE(createMetaFile(sourceDir + "/texture.png.nausd", "../texture.png"));
+    ASSERT_TRUE(QDir().mkpath(destination));
+
+    QString invalidSourceMeta;
+    EXPECT_FALSE(NauFileOperations::copyPath(sourceDir, destination, &invalidSourceMeta));
+    EXPECT_EQ(invalidSourceMeta, sourceDir + "/texture.png.nausd");
+    EXPECT_FALSE(QFileInfo::exists(destination + "/folder"));
+}
+
+TEST_F(NauFileOperationsAssetTests, copyPathPreservesLinksWithinCopiedFolder)
+{
+    const QString sourceDir = tempDir.filePath("folder");
+    const QString destination = tempDir.filePath("destination");
+    ASSERT_TRUE(createFile(sourceDir + "/texture.png"));
+    ASSERT_TRUE(createMetaFile(sourceDir + "/meta/texture.png.nausd", "../texture.png"));
+    ASSERT_TRUE(QDir().mkpath(destination));
+
+    ASSERT_TRUE(NauFileOperations::copyPath(sourceDir, destination));
+    EXPECT_TRUE(QFileInfo{destination + "/folder/texture.png"}.isFile());
+    EXPECT_EQ(readFile(destination + "/folder/meta/texture.png.nausd"), QByteArray("../texture.png"));
+}
+
+#ifdef Q_OS_WIN
+TEST_F(NauFileOperationsAssetTests, copyPathRollsBackPartiallyCopiedFolder)
+{
+    const QString sourceDir = tempDir.filePath("folder");
+    const QString destination = tempDir.filePath("destination");
+    const QString first = sourceDir + "/nested/first.txt";
+    const QString locked = sourceDir + "/locked.txt";
+    const QString existing = destination + "/folder/existing.txt";
+    ASSERT_TRUE(createFile(first));
+    ASSERT_TRUE(createFile(locked));
+    ASSERT_TRUE(createFile(existing));
+
+    const HANDLE lock = CreateFileW(locked.toStdWString().c_str(), GENERIC_WRITE, 0,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    ASSERT_NE(lock, INVALID_HANDLE_VALUE);
+    const bool copied = NauFileOperations::copyPath(sourceDir, destination);
+    CloseHandle(lock);
+
+    EXPECT_FALSE(copied);
+    EXPECT_FALSE(QFileInfo::exists(destination + "/folder(1)"));
+    EXPECT_EQ(readFile(existing), QByteArray("nau"));
+    EXPECT_EQ(readFile(first), QByteArray("nau"));
+    EXPECT_EQ(readFile(locked), QByteArray("nau"));
+}
+#endif

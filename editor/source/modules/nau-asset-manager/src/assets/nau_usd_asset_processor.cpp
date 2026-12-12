@@ -186,7 +186,8 @@ namespace
     }
 
     // Rewrites all references to a source file (asset path attributes and payloads) inside a meta stage.
-    bool rewriteSourceReferences(const pxr::UsdStageRefPtr& stage, const std::string& oldFileName, const std::string& newFileName)
+    template<typename ReplacePath>
+    bool rewriteSourceReferences(const pxr::UsdStageRefPtr& stage, ReplacePath replacePath)
     {
         bool changed = false;
         for (const pxr::UsdPrim& prim : stage->TraverseAll())
@@ -204,7 +205,7 @@ namespace
                     continue;
                 }
 
-                const std::string newPath = replaceSourceFileName(assetPath.GetAssetPath(), oldFileName, newFileName);
+                const std::string newPath = replacePath(assetPath.GetAssetPath());
                 if (!newPath.empty())
                 {
                     if (!attr.Set(pxr::SdfAssetPath(newPath)))
@@ -224,7 +225,7 @@ namespace
             const pxr::SdfPayloadVector payloadList = primSpec->GetPayloadList().GetAppliedItems();
             for (const pxr::SdfPayload& payload : payloadList)
             {
-                const std::string newPath = replaceSourceFileName(payload.GetAssetPath(), oldFileName, newFileName);
+                const std::string newPath = replacePath(payload.GetAssetPath());
                 if (!newPath.empty())
                 {
                     primSpec->GetPayloadList().ReplaceItemEdits(payload,
@@ -235,6 +236,13 @@ namespace
         }
 
         return changed;
+    }
+
+    bool rewriteSourceReferences(const pxr::UsdStageRefPtr& stage, const std::string& oldFileName, const std::string& newFileName)
+    {
+        return rewriteSourceReferences(stage, [&](const std::string& authoredPath) {
+            return replaceSourceFileName(authoredPath, oldFileName, newFileName);
+        });
     }
 
     bool renameAssetPrim(const pxr::UsdStageRefPtr& stage, const pxr::UsdPrim& prim, const std::string& newPrimName)
@@ -514,8 +522,14 @@ bool NauUsdAssetProcessor::renamePairedAsset(const std::filesystem::path& oldAss
 
 bool NauUsdAssetProcessor::duplicatePairedAsset(const std::filesystem::path& assetMetaPath, const std::filesystem::path& newAssetMetaPath, const std::filesystem::path& newSourcePath)
 {
-    const std::filesystem::path sourcePath = std::filesystem::path(assetMetaPath).replace_extension();
-    const std::string oldFileName = sourcePath.filename().string();
+    const std::string authoredSource = assetSourceFile(assetMetaPath.string());
+    if (authoredSource.empty())
+    {
+        return false;
+    }
+
+    const auto sourceDir = assetMetaPath.parent_path();
+    const auto sourcePath = (sourceDir / authoredSource).lexically_normal();
     const std::string newFileName = newSourcePath.filename().string();
 
     std::error_code ec;
@@ -529,7 +543,17 @@ bool NauUsdAssetProcessor::duplicatePairedAsset(const std::filesystem::path& ass
     // independent asset. The copy keeps the original uid: ensureUniqueUid replaces it on import.
     const auto copyLayer = pxr::SdfLayer::OpenAsAnonymous(assetMetaPath.string());
     const auto stage = copyLayer ? pxr::UsdStage::Open(copyLayer, pxr::UsdStage::LoadNone) : pxr::UsdStageRefPtr{};
-    if (!stage || !rewriteSourceReferences(stage, oldFileName, newFileName) ||
+    const auto replaceCopiedSource = [&](const std::string& authoredPath) -> std::string {
+        if (authoredPath.empty())
+        {
+            return {};
+        }
+
+        std::error_code compareError;
+        const auto referencedPath = (sourceDir / authoredPath).lexically_normal();
+        return std::filesystem::equivalent(referencedPath, sourcePath, compareError) ? newFileName : std::string{};
+    };
+    if (!stage || !rewriteSourceReferences(stage, replaceCopiedSource) ||
         !stage->GetRootLayer()->Export(newAssetMetaPath.string()))
     {
         NED_ERROR("Failed to create the asset meta copy {}", newAssetMetaPath.string());
