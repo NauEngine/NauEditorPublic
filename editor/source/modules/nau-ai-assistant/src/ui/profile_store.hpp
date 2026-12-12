@@ -48,6 +48,7 @@ namespace Nau::AiProfiles
         static const QHash<QString, QString> known = {
             {QStringLiteral("deepseek"), QStringLiteral("DeepSeek")},
             {QStringLiteral("openai"), QStringLiteral("OpenAI")},
+            {QStringLiteral("anthropic"), QStringLiteral("Anthropic")},
             {QStringLiteral("ollama"), QStringLiteral("Ollama")},
             {QStringLiteral("openrouter"), QStringLiteral("OpenRouter")},
             {QStringLiteral("groq"), QStringLiteral("Groq")},
@@ -177,6 +178,7 @@ namespace Nau::AiProfiles
         } presets[] = {
             {"DeepSeek", "https://api.deepseek.com", "deepseek-chat"},
             {"OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"},
+            {"Anthropic", "https://api.anthropic.com/v1", "claude-3-5-sonnet-latest"},
             {"OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini"},
             {"Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"},
             {"Mistral", "https://api.mistral.ai/v1", "mistral-small-latest"},
