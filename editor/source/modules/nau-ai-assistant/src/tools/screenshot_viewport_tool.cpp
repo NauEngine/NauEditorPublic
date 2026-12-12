@@ -44,7 +44,7 @@ namespace Nau::AiTools
 
             const QString shotsDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/ai_shots";
             QDir().mkpath(shotsDir);
-            const QString filePath = shotsDir + "/shot_" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_hhmmss")) + ".png";
+            const QString filePath = shotsDir + "/shot_" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_hhmmss_zzz")) + ".png";
 
             const QPixmap pixmap = viewport->grab();
             if (!pixmap.save(filePath, "PNG")) {

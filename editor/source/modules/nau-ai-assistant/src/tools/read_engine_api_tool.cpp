@@ -9,6 +9,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -38,19 +39,20 @@ namespace
 
         const QStringList filters = {QStringLiteral("*.h"), QStringLiteral("*.hpp")};
         const QDir dir(rootDir);
-        const QStringList files = dir.entryList(filters, QDir::Files | QDir::NoSymLinks, QDir::Name);
-
-        for (const QString& fileName : files) {
-            QFile file(dir.filePath(fileName));
+        QDirIterator it(rootDir, filters, QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString filePath = it.next();
+            QFile file(filePath);
             if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
                 continue;
             }
             const QStringList lines = QString::fromUtf8(file.readAll()).split('\n');
             file.close();
 
+            const QString displayPath = dir.relativeFilePath(filePath);
             for (const QString& line : lines) {
                 if (line.contains(QString::fromStdString(query), Qt::CaseInsensitive)) {
-                    out << fileName.toStdString() << ": " << line.trimmed().toStdString() << "\n";
+                    out << displayPath.toStdString() << ": " << line.trimmed().toStdString() << "\n";
                     if (++count >= maxMatches) {
                         return out.str();
                     }

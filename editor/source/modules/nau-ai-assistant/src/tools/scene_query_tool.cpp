@@ -14,6 +14,7 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 
+#include <cctype>
 #include <sstream>
 #include <string>
 
@@ -31,6 +32,15 @@ namespace
     std::string stringFromView(eastl::string_view view)
     {
         return std::string(view.data(), view.size());
+    }
+
+
+    std::string toLower(std::string value)
+    {
+        for (char& ch : value) {
+            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        }
+        return value;
     }
 
 
@@ -55,7 +65,7 @@ namespace
                        const std::string& indent, std::ostringstream& out)
     {
         const std::string name = stringFromView(object.getName());
-        const bool selfMatches = nameFilter.empty() || name.find(nameFilter) != std::string::npos;
+        const bool selfMatches = nameFilter.empty() || toLower(name).find(toLower(nameFilter)) != std::string::npos;
 
         if (selfMatches) {
             dumpSubtree(object, indent, out);

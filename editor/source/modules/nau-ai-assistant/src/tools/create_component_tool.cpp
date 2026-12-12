@@ -6,6 +6,7 @@
 // component template, and registers it in the game module.
 
 #include "nau_ai_tools.hpp"
+#include "file_tools_common.hpp"
 
 #include <QDir>
 #include <QFile>
@@ -89,7 +90,14 @@ namespace Nau::AiTools
                 return result;
             }
 
-            const QString baseDir = QString::fromStdString(projectRoot) + "/" + QString::fromStdString(directory);
+            const std::string resolvedDir = resolveProjectPath(projectRoot, directory);
+            if (resolvedDir.empty()) {
+                result.isError = true;
+                result.content = "Invalid or unsafe directory: " + directory;
+                return result;
+            }
+
+            const QString baseDir = QString::fromStdString(resolvedDir);
             const QString headerPath = baseDir + "/" + QString::fromStdString(lowerFirst(name)) + ".h";
             const QString sourcePath = baseDir + "/" + QString::fromStdString(lowerFirst(name)) + ".cpp";
             const QString modulePath = baseDir + "/module.cpp";
@@ -152,22 +160,29 @@ namespace Nau::AiTools
             }
 
             // Register the component in the game module (append include + addClass).
+            bool registered = false;
             QFile moduleFile(modulePath);
             if (moduleFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
                 QString moduleContent = QString::fromUtf8(moduleFile.readAll());
                 moduleFile.close();
 
                 const QString includeLine = QStringLiteral("#include \"%1.h\"").arg(QString::fromStdString(lowerFirst(name)));
-                if (!moduleContent.contains(includeLine)) {
-                    moduleContent.replace(QStringLiteral("#include \"mover.h\""),
-                                          QStringLiteral("#include \"mover.h\"\n#include \"%1.h\"").arg(QString::fromStdString(lowerFirst(name))));
+                const QString includeAnchor = QStringLiteral("#include \"mover.h\"");
+                if (!moduleContent.contains(includeLine) && moduleContent.contains(includeAnchor)) {
+                    moduleContent.replace(includeAnchor,
+                                          includeAnchor + "\n" + includeLine);
                 }
 
                 const QString addClassLine = QStringLiteral("nau::getServiceProvider().addClass<%1>();").arg(QString::fromStdString(name));
-                if (!moduleContent.contains(addClassLine)) {
-                    moduleContent.replace(QStringLiteral("nau::getServiceProvider().addClass<MyMover>();"),
-                                          QStringLiteral("nau::getServiceProvider().addClass<MyMover>();\n        %1").arg(addClassLine));
+                const QString addClassAnchor = QStringLiteral("nau::getServiceProvider().addClass<MyMover>();");
+                if (!moduleContent.contains(addClassLine) && moduleContent.contains(addClassAnchor)) {
+                    moduleContent.replace(addClassAnchor,
+                                          addClassAnchor + "\n        " + addClassLine);
                 }
+
+                // Consider the component registered only when both the include and the
+                // registration line are present after the insertion attempt.
+                registered = moduleContent.contains(includeLine) && moduleContent.contains(addClassLine);
 
                 if (moduleFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
                     moduleFile.write(moduleContent.toUtf8());
@@ -176,7 +191,9 @@ namespace Nau::AiTools
             }
 
             result.summary = "component '" + name + "' scaffolded";
-            result.content = "Component '" + name + "' created at " + directory + "/" + lowerFirst(name) + ".h/.cpp and registered in the game module.";
+            result.content = "Component '" + name + "' created at " + directory + "/" + lowerFirst(name)
+                + ".h/.cpp" + (registered ? " and registered in the game module."
+                                          : " (registration anchors not found in module.cpp - register it manually).");
             return result;
         };
 

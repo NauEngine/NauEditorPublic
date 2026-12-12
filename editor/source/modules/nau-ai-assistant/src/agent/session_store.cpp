@@ -71,6 +71,9 @@ bool SessionStore::saveHistory(const std::string& filePath, const AgentHistory& 
             }
             obj["toolCalls"] = calls;
         }
+        if (message.toolResultTrimmed) {
+            obj["toolResultTrimmed"] = true;
+        }
 
         messages.append(obj);
     }
@@ -122,6 +125,7 @@ AgentHistory SessionStore::loadHistory(const std::string& filePath)
         message.toolCallId = obj.value("toolCallId").toString().toStdString();
         message.toolName = obj.value("toolName").toString().toStdString();
         message.summary = obj.value("summary").toString().toStdString();
+        message.toolResultTrimmed = obj.value("toolResultTrimmed").toBool(false);
 
         const QJsonArray calls = obj.value("toolCalls").toArray();
         for (const auto& call : calls) {
