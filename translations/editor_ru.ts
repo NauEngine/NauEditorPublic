@@ -2233,6 +2233,17 @@ All rights reserved</source>
     </message>
 </context>
 <context>
+    <name>NauUsdPrimUtils</name>
+    <message>
+        <source>VFX Asset</source>
+        <translation>Ресурс визуального эффекта</translation>
+    </message>
+    <message>
+        <source>VFX Instance</source>
+        <translation>Экземпляр визуального эффекта</translation>
+    </message>
+</context>
+<context>
     <name>NauUsdPropertyMatrix</name>
     <message>
         <source>Position</source>
@@ -2500,6 +2511,7 @@ All rights reserved</source>
     </message>
     <message>
         <source>Copy code</source>
+        <source>Material Properties</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

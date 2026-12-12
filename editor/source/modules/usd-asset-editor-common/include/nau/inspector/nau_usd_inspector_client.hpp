@@ -52,7 +52,7 @@ private:
 
     void buildFromPrimInternal(PXR_NS::UsdPrim prim);
 
-    NauUsdPropertyAbstract* createPropertyWidget(const PXR_NS::SdfPath& primPath, const PXR_NS::VtValue& value, const std::string& rawTypeName, const std::string& metaInfo, PXR_NS::TfToken propName);
+    NauUsdPropertyAbstract* createPropertyWidget(const PXR_NS::SdfPath& primPath, const PXR_NS::VtValue& value, const std::string& rawTypeName, const std::string& metaInfo, PXR_NS::TfToken propName, bool isVfxProperty = false);
     NauUsdPropertyAbstract* createReferenceWidget(const PXR_NS::SdfPath& primPath, const PXR_NS::VtValue& value, const std::string& rawTypeName, const std::string& metaInfo);
 
     void buildTransformProperty(PXR_NS::UsdPrim prim, PXR_NS::VtArray<PXR_NS::TfToken>& transformTokens);

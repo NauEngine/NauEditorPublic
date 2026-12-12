@@ -9,8 +9,13 @@
 #include "nau_project_browser_file_system_model.hpp"
 #include "themes/nau_theme.hpp"
 
+#include "nau/assets/nau_asset_manager.hpp"
+#include "nau/nau_editor_plugin_manager.hpp"
+
 #include "magic_enum/magic_enum.hpp"
 #include "magic_enum/magic_enum_iostream.hpp"
+
+#include <QDirIterator>
 
 // ** NauProjectFileSystemProxyModel
 
@@ -52,6 +57,23 @@ void NauProjectFileSystemProxyModel::setUserDefinedTypeFilters(const QList<NauEd
 void NauProjectFileSystemProxyModel::setUndeletableFileTypes(const QList<NauEditorFileType>& itemTypes)
 {
     m_undeletableTypes = itemTypes;
+}
+
+bool NauProjectFileSystemProxyModel::containsUndeletableItems(const QString& dirPath) const
+{
+    if (m_undeletableTypes.isEmpty() || !QFileInfo{dirPath}.isDir()) return false;
+
+    const auto fsModel = dynamic_cast<const NauProjectBrowserFileSystemModel*>(sourceModel());
+    NED_ASSERT(fsModel);
+
+    QDirIterator it(dirPath, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        if (m_undeletableTypes.contains(fsModel->resolveItemType(it.next()))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void NauProjectFileSystemProxyModel::setBlackListResourcesWildcard(const QStringList& blackList)
@@ -108,7 +130,41 @@ bool NauProjectFileSystemProxyModel::setData(const QModelIndex& index, const QVa
 {
     if (index.isValid() && (index.column() == 0) && (role == Qt::EditRole) && flags(index).testFlag(Qt::ItemIsEditable)) {
         if (!QFileInfo{index.data(NauProjectBrowserFileSystemModel::FilePathRole).toString()}.isDir()) {
-            // Renaming a file doesn't lead to QTBUG-33720. So we can forward to the default implementation.
+            const QString oldFilePath = index.data(NauProjectBrowserFileSystemModel::FilePathRole).toString();
+            const QString newName = value.toString();
+            if (newName.isEmpty() || QDir::toNativeSeparators(newName).contains(QDir::separator())) {
+                return QSortFilterProxyModel::setData(index, value, role);
+            }
+
+            static const QString metaExtension = QStringLiteral(".nausd");
+            if (oldFilePath.endsWith(metaExtension)) {
+                // Renaming an asset meta file renames the whole asset: the paired source file is renamed
+                // as well and rebound inside the meta, so the asset keeps its uid and a single asset
+                // database record (see NauUsdAssetProcessor::ensureUniqueUid). The browser shows only
+                // meta files, so this is the primary rename path for source assets.
+                const QString newFilePath = QFileInfo{oldFilePath}.dir().absoluteFilePath(newName);
+                const QString newSourcePath = QString(newFilePath).chopped(metaExtension.size());
+                const QString oldSourcePath = QString(oldFilePath).chopped(metaExtension.size());
+                if (QFile::exists(oldSourcePath))
+                {
+                    return newFilePath == oldFilePath ||
+                        (newFilePath.endsWith(metaExtension) && !QFile::exists(newFilePath) && !QFile::exists(newSourcePath) &&
+                            Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>().renamePairedAsset(
+                                oldFilePath.toStdString(), newFilePath.toStdString()));
+                }
+            } else {
+                const QString oldMetaPath = oldFilePath + metaExtension;
+                if (QFile::exists(oldMetaPath))
+                {
+                    const QString newSourcePath = QFileInfo{oldFilePath}.dir().absoluteFilePath(newName);
+                    const QString newMetaPath = newSourcePath + metaExtension;
+                    return newSourcePath == oldFilePath ||
+                        (!QFile::exists(newMetaPath) && !QFile::exists(newSourcePath) &&
+                            Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>().renamePairedAsset(
+                                oldMetaPath.toStdString(), newMetaPath.toStdString()));
+                }
+            }
+
             return QSortFilterProxyModel::setData(index, value, role);
         }
 

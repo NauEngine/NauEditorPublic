@@ -37,8 +37,10 @@ ENDIF()
 set(Sources
     nau_main.cpp
     
+    nau_camera_preview_layout_tests.cpp
     nau_commands_tests.cpp
     nau_file_operations_tests.cpp
+    nau_project_browser_item_type_resolver_tests.cpp
     nau_settings_tests.cpp
     nau_editor_version_tests.cpp
     nau_test_demo.cpp
@@ -48,6 +50,7 @@ set(Sources
 set(EditorSources
     ${NAU_EDITOR_SOURCE_DIR}/commands/nau_commands.cpp ${NAU_EDITOR_SOURCE_DIR}/commands/nau_commands.hpp
     ${NAU_EDITOR_SOURCE_DIR}/browser/nau_file_operations.cpp ${NAU_EDITOR_SOURCE_DIR}/browser/nau_file_operations.hpp
+    ${NAU_EDITOR_SOURCE_DIR}/browser/nau_project_browser_item_type_resolver.cpp ${NAU_EDITOR_SOURCE_DIR}/browser/nau_project_browser_item_type_resolver.hpp
     ${NAU_EDITOR_SOURCE_DIR}/baseWidgets/nau_widget_utility.cpp ${NAU_EDITOR_SOURCE_DIR}/baseWidgets/nau_widget_utility.hpp
     ${NAU_EDITOR_SOURCE_DIR}/nau_settings.cpp ${NAU_EDITOR_SOURCE_DIR}/nau_settings.hpp
     ${NAU_EDITOR_SOURCE_DIR}/project/nau_project_path.cpp ${NAU_EDITOR_SOURCE_DIR}/project/nau_project_path.hpp
@@ -77,6 +80,8 @@ target_include_directories(NauEditorUnitTests PRIVATE
  "${NAU_EDITOR_SOURCE_DIR}/project"
  "${NAU_EDITOR_SOURCE_DIR}/baseWidgets"
  "${NAU_EDITOR_SOURCE_DIR}/include"
+ "${NAU_EDITOR_ENGINE_SOURCE_DIR}/include"
+ "${NAU_EDITOR_SOURCE_DIR}/../modules/usd-asset-editor-synchronizer/src"
  "${NAU_EXTERNAL_DIR}/magic_enum/include"
  "${CMAKE_SOURCE_DIR}/editor/source/modules/nau-ai-assistant/src"
 )
@@ -95,3 +100,13 @@ set_target_properties(NauEditorUnitTests PROPERTIES RUNTIME_OUTPUT_DIRECTORY_REL
 
 include(GoogleTest)
 gtest_discover_tests(NauEditorUnitTests)
+
+if(TARGET NauKernel AND TARGET gf)
+    add_executable(NauCameraTransformTests nau_camera_transform_tests.cpp)
+    target_include_directories(NauCameraTransformTests PRIVATE
+        "${NAU_EDITOR_SOURCE_DIR}/../modules/usd-asset-editor-synchronizer/src")
+    target_link_libraries(NauCameraTransformTests PRIVATE GTest::gtest_main NauKernel gf)
+    nau_add_compile_options(NauCameraTransformTests ENABLE_RTTI)
+    set_target_properties(NauCameraTransformTests PROPERTIES FOLDER "${NauEditorFolder}/tests")
+    gtest_discover_tests(NauCameraTransformTests DISCOVERY_MODE PRE_TEST)
+endif()

@@ -2227,6 +2227,17 @@ All rights reserved</source>
     </message>
 </context>
 <context>
+    <name>NauUsdPrimUtils</name>
+    <message>
+        <source>VFX Asset</source>
+        <translation>VFX Asset</translation>
+    </message>
+    <message>
+        <source>VFX Instance</source>
+        <translation>VFX Instance</translation>
+    </message>
+</context>
+<context>
     <name>NauUsdPropertyMatrix</name>
     <message>
         <source>Position</source>
@@ -2256,7 +2267,7 @@ All rights reserved</source>
     <name>NauVFXEditorPage</name>
     <message>
         <source>VFX Asset</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">VFX Asset</translation>
     </message>
 </context>
 <context>
@@ -2494,6 +2505,7 @@ All rights reserved</source>
     </message>
     <message>
         <source>Copy code</source>
+        <source>Material Properties</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
