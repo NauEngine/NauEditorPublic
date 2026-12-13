@@ -568,6 +568,22 @@
         <source>Profile parameters</source>
         <translation>Параметры профиля</translation>
     </message>
+    <message>
+        <source>GigaChat uses OAuth 2.0. Paste the access token into API Key (not a plain key). Get it by exchanging client_id/client_secret at ngw.devices.sberbank.ru:9443/api/v2/oauth.</source>
+        <translation>GigaChat использует OAuth 2.0. В поле API Key вставьте access token (не обычный ключ). Токен получается обменом client_id/client_secret на ngw.devices.sberbank.ru:9443/api/v2/oauth.</translation>
+    </message>
+    <message>
+        <source>Anthropic&apos;s OpenAI-compatible layer supports chat, but tool calling is partial: the agent may not be able to use its tools.</source>
+        <translation>OpenAI-совместимый слой Anthropic поддерживает чат, но tool calling частичный: агент может не уметь пользоваться инструментами.</translation>
+    </message>
+    <message>
+        <source>Local server. No API Key required - leave the field empty.</source>
+        <translation>Локальный сервер. API Key не требуется — оставьте поле пустым.</translation>
+    </message>
+    <message>
+        <source>Standard OpenAI-compatible endpoint. Paste the provider&apos;s API Key.</source>
+        <translation>Стандартный OpenAI-совместимый endpoint. Вставьте API Key провайдера.</translation>
+    </message>
 </context>
 <context>
     <name>NauAboutDialog</name>
@@ -1139,6 +1155,13 @@ All rights reserved</source>
     </message>
 </context>
 <context>
+    <name>NauInspectorVFXAssetSelector</name>
+    <message>
+        <source>VFX Asset</source>
+        <translation type="unfinished">Ресурс визуального эффекта</translation>
+    </message>
+</context>
+<context>
     <name>NauLogConstants</name>
     <message>
         <source>Debug</source>
@@ -1650,10 +1673,6 @@ All rights reserved</source>
         <translation>NauEditor</translation>
     </message>
     <message>
-        <source>Delete selected item(s)? This action cannot be undone.</source>
-        <translation>Удалить выбранный(ые) элемент(ы)? Это действие нельзя отменить.</translation>
-    </message>
-    <message>
         <source>Add</source>
         <translation>Создать</translation>
     </message>
@@ -1668,6 +1687,28 @@ All rights reserved</source>
     <message>
         <source>Import asset to current content folder</source>
         <translation>Импортировать ресурс в текущую папку контента</translation>
+    </message>
+    <message>
+        <source>Failed to paste the item(s). They may be in use, or the items with the same names already exist in the destination folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete selected item(s)? They will be moved to trash.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to move the selected item(s) to trash. They may be in use by the editor or another program.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The following folder(s) contain scenes or other items that cannot be moved or deleted:
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The following item(s) share a source file with other assets and cannot be moved separately:
+%1</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2511,7 +2552,6 @@ All rights reserved</source>
     </message>
     <message>
         <source>Copy code</source>
-        <source>Material Properties</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

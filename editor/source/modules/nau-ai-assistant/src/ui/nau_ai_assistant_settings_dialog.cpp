@@ -27,7 +27,7 @@ NauAIAssistantSettingsDialog::NauAIAssistantSettingsDialog(QWidget* parent)
 {
     setWindowTitle(tr("AI Assistant Settings"));
     setModal(true);
-    setMinimumSize(720, 480);
+    setMinimumSize(980, 620);
 
     auto& theme = Nau::Theme::current();
     const NauPalette palette = theme.paletteLogger();
@@ -63,8 +63,8 @@ NauAIAssistantSettingsDialog::NauAIAssistantSettingsDialog(QWidget* parent)
     m_profileList = new QListWidget(this);
     m_profileList->setObjectName(QStringLiteral("aiProfileList"));
     m_profileList->setFocusPolicy(Qt::NoFocus);
-    m_profileList->setMinimumWidth(210);
-    m_profileList->setMaximumWidth(230);
+    m_profileList->setMinimumWidth(240);
+    m_profileList->setMaximumWidth(300);
     m_profileList->setStyleSheet(QString(
         "QListWidget#aiProfileList { background: transparent; border: none; }\n"
         "QListWidget#aiProfileList::item { padding: 8px 10px; border-radius: 6px; }\n"
@@ -154,6 +154,12 @@ NauAIAssistantSettingsDialog::NauAIAssistantSettingsDialog(QWidget* parent)
     testRow->addWidget(m_statusLabel, 1);
     formLayout->addLayout(testRow);
 
+    // Provider-specific connection and usage notes, shown under the test button.
+    m_infoLabel = new NauLabel(QString(), formCard);
+    m_infoLabel->setWordWrap(true);
+    m_infoLabel->setStyleSheet(QString("background: transparent; border: none; color: %1; font-size: 11px;").arg(dim));
+    formLayout->addWidget(m_infoLabel);
+
     formLayout->addStretch(1);
     bodyLayout->addWidget(formCard, 1);
 
@@ -198,6 +204,9 @@ NauAIAssistantSettingsDialog::NauAIAssistantSettingsDialog(QWidget* parent)
     // Re-validate as the form changes.
     connect(m_nameEdit, &NauLineEdit::textChanged, this, &NauAIAssistantSettingsDialog::validateForm);
     connect(m_baseUrlEdit, &NauLineEdit::textChanged, this, &NauAIAssistantSettingsDialog::validateForm);
+    connect(m_baseUrlEdit, &NauLineEdit::textChanged, this, [this]() {
+        updateProviderInfo(m_baseUrlEdit->text());
+    });
     connect(m_modelEdit, &NauLineEdit::textChanged, this, &NauAIAssistantSettingsDialog::validateForm);
 
     m_tokenLimit = AiAssistantSettingsStorage::tokenLimit();
@@ -266,6 +275,7 @@ void NauAIAssistantSettingsDialog::loadForm(const AiProfile& profile)
     m_qualityCombo->setCurrentIndex(profile.quality >= 0 && profile.quality < 3 ? profile.quality : 1);
     m_apiKeyEdit->setText(m_apiKeys.value(profile.id));
     validateForm();
+    updateProviderInfo(profile.baseUrl);
 }
 
 void NauAIAssistantSettingsDialog::validateForm()
@@ -274,6 +284,30 @@ void NauAIAssistantSettingsDialog::validateForm()
         && !m_baseUrlEdit->text().trimmed().isEmpty()
         && !m_modelEdit->text().trimmed().isEmpty();
     m_saveButton->setEnabled(valid);
+}
+
+void NauAIAssistantSettingsDialog::updateProviderInfo(const QString& baseUrl)
+{
+    if (!m_infoLabel) {
+        return;
+    }
+
+    const QString host = baseUrl.toLower();
+    QString info;
+
+    if (host.contains(QStringLiteral("gigachat"))) {
+        info = tr("GigaChat uses OAuth 2.0. Paste the access token into API Key (not a plain key). "
+                  "Get it by exchanging client_id/client_secret at ngw.devices.sberbank.ru:9443/api/v2/oauth.");
+    } else if (host.contains(QStringLiteral("anthropic"))) {
+        info = tr("Anthropic's OpenAI-compatible layer supports chat, but tool calling is partial: "
+                  "the agent may not be able to use its tools.");
+    } else if (host.contains(QStringLiteral("localhost")) || host.contains(QStringLiteral("127.0.0.1"))) {
+        info = tr("Local server. No API Key required - leave the field empty.");
+    } else {
+        info = tr("Standard OpenAI-compatible endpoint. Paste the provider's API Key.");
+    }
+
+    m_infoLabel->setText(info);
 }
 
 void NauAIAssistantSettingsDialog::commitToStorage()

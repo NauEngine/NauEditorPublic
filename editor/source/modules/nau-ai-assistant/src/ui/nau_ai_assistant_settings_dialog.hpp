@@ -43,6 +43,7 @@ private:
     void saveFormToWorkingCopy();
     void loadForm(const AiProfile& profile);
     void validateForm();
+    void updateProviderInfo(const QString& baseUrl);
     void commitToStorage();
 
     void handleAdd();
@@ -60,6 +61,7 @@ private:
     NauLineEdit* m_apiKeyEdit = nullptr;
     NauSpinBox* m_tokenLimitSpin = nullptr;
     NauLabel* m_statusLabel = nullptr;
+    NauLabel* m_infoLabel = nullptr;
     NauSecondaryButton* m_testButton = nullptr;
     NauPrimaryButton* m_saveButton = nullptr;
     NauSecondaryButton* m_removeButton = nullptr;
