@@ -9,6 +9,7 @@
 #include "ui/profile_store.hpp"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QSettings>
 #include <QUuid>
 
@@ -117,7 +118,9 @@ void AiAssistantSettingsStorage::saveApiKey(const QString& profileId, const QStr
         NauCredentialStorage::deleteSecret(credentialTarget(profileId).toStdString());
         return;
     }
-    NauCredentialStorage::storeSecret(credentialTarget(profileId).toStdString(), key.toStdString());
+    if (!NauCredentialStorage::storeSecret(credentialTarget(profileId).toStdString(), key.toStdString())) {
+        qWarning() << "AI Assistant: failed to store the API key in the credential manager";
+    }
 }
 
 int AiAssistantSettingsStorage::tokenLimit()

@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "nau/nau_editor_config.hpp"
 #include "project/nau_project.hpp"
 #include "project/nau_project_path.hpp"
 #include "baseWidgets/nau_widget_utility.hpp"
@@ -12,7 +13,7 @@
 
 // ** NauSettings
 
-class NauSettings
+class NAU_EDITOR_API NauSettings
 {
 public:
     static void addRecentProjectPath(const NauProjectPath& path);

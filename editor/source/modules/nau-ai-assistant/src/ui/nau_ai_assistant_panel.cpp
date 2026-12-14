@@ -16,6 +16,7 @@
 
 #include "nau/app/nau_editor_interface.hpp"
 #include "nau/build/nau_build_controller.hpp"
+#include "nau_settings.hpp"
 #include "project/nau_project.hpp"
 
 #include <QClipboard>
@@ -621,7 +622,7 @@ void NauAIAssistantPanel::buildSession()
 
     syncBackendConfig();
     {
-        const QString language = QSettings().value(QStringLiteral("Editor/Language"), QStringLiteral("en")).toString();
+        const QString language = NauSettings::editorLanguage();
         m_session->setEditorLanguage(language.toStdString());
     }
 
