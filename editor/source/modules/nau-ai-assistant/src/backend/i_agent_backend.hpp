@@ -56,10 +56,6 @@ struct AgentBackendConfig
 
     // Sampling temperature sent with each request (quality preset from the panel).
     double temperature = 0.7;
-
-    // Optional path to a CA bundle used for TLS verification. When empty,
-    // libcurl's default certificate lookup is used.
-    std::string caBundlePath;
 };
 
 

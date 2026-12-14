@@ -788,7 +788,6 @@ void NauAIAssistantPanel::syncBackendConfig()
     backendConfig.apiKey = apiKey.toStdString();
     backendConfig.model = profile.model.toStdString();
     backendConfig.temperature = qualityTemperature(profile.quality);
-    backendConfig.caBundlePath = QCoreApplication::applicationDirPath().toStdString() + "/ca-bundle.crt";
 
     m_session->setBackendConfig(backendConfig);
     m_session->setTokenLimit(static_cast<size_t>(AiAssistantSettingsStorage::tokenLimit()));

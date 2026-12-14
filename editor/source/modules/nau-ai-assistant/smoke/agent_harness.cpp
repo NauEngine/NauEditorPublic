@@ -23,16 +23,15 @@ int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
 
-    // args: apiKey model caBundlePath projectRoot task [accept|reject]
+    // args: apiKey model projectRoot task [accept|reject]
     const std::string apiKey = argc > 1 ? argv[1] : "";
     const std::string model = argc > 2 ? argv[2] : "deepseek-chat";
-    const std::string caBundlePath = argc > 3 ? argv[3] : "";
-    const std::string projectRoot = argc > 4 ? argv[4] : "";
-    const std::string task = argc > 5 ? argv[5] : "Say hello in one word.";
-    const bool autoAccept = (argc <= 6) || (std::string(argv[6]) != "reject");
+    const std::string projectRoot = argc > 3 ? argv[3] : "";
+    const std::string task = argc > 4 ? argv[4] : "Say hello in one word.";
+    const bool autoAccept = (argc <= 5) || (std::string(argv[5]) != "reject");
 
     if (apiKey.empty()) {
-        std::cerr << "usage: NauAIAssistantAgentHarness <apiKey> <model> <caBundlePath> <projectRoot> <task> [accept|reject]\n";
+        std::cerr << "usage: NauAIAssistantAgentHarness <apiKey> <model> <projectRoot> <task> [accept|reject]\n";
         return 2;
     }
 
@@ -46,7 +45,6 @@ int main(int argc, char** argv)
     config.baseUrl = "https://api.deepseek.com";
     config.apiKey = apiKey;
     config.model = model;
-    config.caBundlePath = caBundlePath;
 
     auto backend = std::make_unique<OpenAiCompatibleBackend>(config);
     auto session = std::make_unique<AgentSession>(std::move(backend), registry, &app);

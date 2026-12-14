@@ -141,11 +141,10 @@ int main(int argc, char** argv)
     config.apiKey = argc > 1 ? argv[1] : "";
     config.model = argc > 2 ? argv[2] : "deepseek-chat";
     config.timeoutSeconds = 120;
-    config.caBundlePath = argc > 3 ? argv[3] : "";
-    const std::string projectRoot = argc > 4 ? argv[4] : "";
+    const std::string projectRoot = argc > 3 ? argv[3] : "";
 
     if (config.apiKey.empty()) {
-        std::cerr << "usage: NauAIAssistantSmokeTest <apiKey> [model] [caBundlePath] [projectRoot]\n";
+        std::cerr << "usage: NauAIAssistantSmokeTest <apiKey> [model] [projectRoot]\n";
         return 2;
     }
 

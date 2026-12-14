@@ -139,7 +139,6 @@ QString AiAssistantSettingsStorage::testConnection(const AiProfile& profile, con
     config.baseUrl = profile.baseUrl.toStdString();
     config.apiKey = apiKey.toStdString();
     config.model = profile.model.toStdString();
-    config.caBundlePath = QCoreApplication::applicationDirPath().toStdString() + "/ca-bundle.crt";
 
     return QString::fromStdString(OpenAiCompatibleBackend::checkConnection(config));
 }

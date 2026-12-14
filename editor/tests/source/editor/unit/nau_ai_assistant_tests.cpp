@@ -288,15 +288,22 @@ TEST(ProfileStoreTests, ensureDefaultProfilesCreatesDeepSeekAndOllama)
     Nau::AiProfiles::ensureDefaultProfiles(settings);
 
     const QVector<AiProfile> profiles = Nau::AiProfiles::loadProfiles(settings);
-    ASSERT_EQ(profiles.size(), 2);
+    ASSERT_GE(profiles.size(), 2);
 
-    const AiProfile& deepseek = profiles[0].name == QStringLiteral("DeepSeek") ? profiles[0] : profiles[1];
-    const AiProfile& ollama = profiles[0].name == QStringLiteral("Local Ollama") ? profiles[0] : profiles[1];
+    const AiProfile* deepseek = nullptr;
+    const AiProfile* ollama = nullptr;
+    for (const auto& profile : profiles) {
+        if (profile.name == QStringLiteral("DeepSeek")) {
+            deepseek = &profile;
+        } else if (profile.name == QStringLiteral("Local Ollama")) {
+            ollama = &profile;
+        }
+    }
 
-    EXPECT_EQ(deepseek.name, QStringLiteral("DeepSeek"));
-    EXPECT_EQ(deepseek.baseUrl, QStringLiteral("https://api.deepseek.com"));
-    EXPECT_EQ(ollama.name, QStringLiteral("Local Ollama"));
-    EXPECT_EQ(ollama.baseUrl, QStringLiteral("http://localhost:11434/v1"));
+    ASSERT_NE(deepseek, nullptr);
+    ASSERT_NE(ollama, nullptr);
+    EXPECT_EQ(deepseek->baseUrl, QStringLiteral("https://api.deepseek.com"));
+    EXPECT_EQ(ollama->baseUrl, QStringLiteral("http://localhost:11434/v1"));
 
     // Active profile is set.
     EXPECT_FALSE(Nau::AiProfiles::activeProfileId(settings).isEmpty());

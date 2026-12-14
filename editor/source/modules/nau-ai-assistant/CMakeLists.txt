@@ -17,6 +17,7 @@ target_include_directories(${TargetName} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/editor/external/magic_enum/include"
     "${CMAKE_SOURCE_DIR}/editor/external/libcurl/include"
+    "${CMAKE_SOURCE_DIR}/editor/external/openssl/include"
 )
 
 target_compile_definitions(${TargetName} PRIVATE
@@ -80,14 +81,6 @@ if (TARGET NauKernel_Import AND TARGET NauFramework_Import)
   add_dependencies(${TargetName} NauKernel_Import NauFramework_Import)
 endif()
 
-# Copy the Mozilla CA bundle next to the module DLL so libcurl (OpenSSL backend)
-# can verify TLS certificates of the LLM endpoint.
-add_custom_command(TARGET ${TargetName} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/certs/ca-bundle.crt"
-        "$<TARGET_FILE_DIR:${TargetName}>/ca-bundle.crt"
-)
-
 # Standalone smoke test for the OpenAI-compatible backend (network + SSE + tool calls).
 add_executable(NauAIAssistantSmokeTest
     ${CMAKE_CURRENT_SOURCE_DIR}/smoke/smoke_main.cpp
@@ -100,6 +93,7 @@ add_executable(NauAIAssistantSmokeTest
 target_include_directories(NauAIAssistantSmokeTest PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/editor/external/libcurl/include"
+    "${CMAKE_SOURCE_DIR}/editor/external/openssl/include"
 )
 target_compile_features(NauAIAssistantSmokeTest PUBLIC cxx_std_20)
 target_link_libraries(NauAIAssistantSmokeTest PRIVATE Qt6::Core libcurl openssl)
@@ -123,6 +117,7 @@ add_executable(NauAIAssistantAgentHarness
 target_include_directories(NauAIAssistantAgentHarness PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/editor/external/libcurl/include"
+    "${CMAKE_SOURCE_DIR}/editor/external/openssl/include"
 )
 target_compile_features(NauAIAssistantAgentHarness PUBLIC cxx_std_20)
 set_target_properties(NauAIAssistantAgentHarness PROPERTIES AUTOMOC TRUE)
