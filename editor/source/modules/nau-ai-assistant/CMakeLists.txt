@@ -82,7 +82,7 @@ if (TARGET NauKernel_Import AND TARGET NauFramework_Import)
 endif()
 
 # Standalone smoke test for the OpenAI-compatible backend (network + SSE + tool calls).
-add_executable(NauAIAssistantSmokeTest
+add_executable(NauAIAssistantSmokeTest EXCLUDE_FROM_ALL
     ${CMAKE_CURRENT_SOURCE_DIR}/smoke/smoke_main.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/backend/openai_compatible_backend.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/backend/sse_parser.cpp
@@ -101,7 +101,7 @@ set_target_properties(NauAIAssistantSmokeTest PROPERTIES RUNTIME_OUTPUT_DIRECTOR
 set_target_properties(NauAIAssistantSmokeTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/Release/NauAIAssistantSmokeTest)
 
 # Headless harness that runs the real AgentSession loop against DeepSeek.
-add_executable(NauAIAssistantAgentHarness
+add_executable(NauAIAssistantAgentHarness EXCLUDE_FROM_ALL
     ${CMAKE_CURRENT_SOURCE_DIR}/smoke/agent_harness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/agent/agent_session.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/agent/context_manager.cpp
