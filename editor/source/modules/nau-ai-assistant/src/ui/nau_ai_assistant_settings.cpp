@@ -22,6 +22,18 @@ namespace
 
     std::mutex g_mutex;
     bool g_initialized = false;
+
+    // In-memory cache of profiles + active id, invalidated on mutation, so the
+    // hot path (panel refresh, syncBackendConfig) does not re-read the registry
+    // and the credential manager on every call.
+    QVector<AiProfile> g_profilesCache;
+    QString g_activeIdCache;
+    bool g_profilesCacheValid = false;
+
+    void invalidateCache()
+    {
+        g_profilesCacheValid = false;
+    }
 }  // namespace
 
 
@@ -58,32 +70,45 @@ QString AiAssistantSettingsStorage::credentialTarget(const QString& profileId)
 QVector<AiProfile> AiAssistantSettingsStorage::profiles()
 {
     ensureInitialized();
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_profilesCacheValid) {
+        return g_profilesCache;
+    }
     QSettings settings;
-    return Nau::AiProfiles::loadProfiles(settings);
+    g_profilesCache = Nau::AiProfiles::loadProfiles(settings);
+    g_activeIdCache = Nau::AiProfiles::activeProfileId(settings);
+    g_profilesCacheValid = true;
+    return g_profilesCache;
 }
 
 AiProfile AiAssistantSettingsStorage::activeProfile()
 {
     ensureInitialized();
-    QSettings settings;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_profilesCacheValid) {
+        QSettings settings;
+        g_profilesCache = Nau::AiProfiles::loadProfiles(settings);
+        g_activeIdCache = Nau::AiProfiles::activeProfileId(settings);
+        g_profilesCacheValid = true;
+    }
 
-    QString activeId = Nau::AiProfiles::activeProfileId(settings);
-    const QVector<AiProfile> all = Nau::AiProfiles::loadProfiles(settings);
-
-    if (!activeId.isEmpty()) {
-        for (const auto& profile : all) {
-            if (profile.id == activeId) {
+    if (!g_activeIdCache.isEmpty()) {
+        for (const auto& profile : g_profilesCache) {
+            if (profile.id == g_activeIdCache) {
                 return profile;
             }
         }
     }
-    return all.isEmpty() ? AiProfile{} : all.first();
+    return g_profilesCache.isEmpty() ? AiProfile{} : g_profilesCache.first();
 }
 
 void AiAssistantSettingsStorage::setActiveProfile(const QString& id)
 {
     QSettings settings;
     Nau::AiProfiles::setActiveProfileId(settings, id);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_activeIdCache = id;
+    g_profilesCacheValid = false;
 }
 
 void AiAssistantSettingsStorage::saveProfile(const AiProfile& profile)
@@ -94,6 +119,8 @@ void AiAssistantSettingsStorage::saveProfile(const AiProfile& profile)
     if (Nau::AiProfiles::activeProfileId(settings).isEmpty()) {
         Nau::AiProfiles::setActiveProfileId(settings, profile.id);
     }
+    std::lock_guard<std::mutex> lock(g_mutex);
+    invalidateCache();
 }
 
 void AiAssistantSettingsStorage::removeProfile(const QString& id)
@@ -105,6 +132,8 @@ void AiAssistantSettingsStorage::removeProfile(const QString& id)
     if (Nau::AiProfiles::activeProfileId(settings) == id) {
         Nau::AiProfiles::setActiveProfileId(settings, QString());
     }
+    std::lock_guard<std::mutex> lock(g_mutex);
+    invalidateCache();
 }
 
 QString AiAssistantSettingsStorage::apiKeyFor(const QString& profileId)

@@ -23,8 +23,10 @@ inline std::string resolveProjectPath(const std::string& projectRoot, const std:
         return {};
     }
 
-    const fs::path root = fs::absolute(fs::path(projectRoot));
-    fs::path candidate(relativePath);
+    // u8path/u8string interpret the std::string as UTF-8, so non-ASCII (e.g.
+    // Cyrillic) project paths survive the round-trip on Windows.
+    const fs::path root = fs::absolute(fs::u8path(projectRoot));
+    fs::path candidate = fs::u8path(relativePath);
 
     if (candidate.is_absolute()) {
         return {};
@@ -36,5 +38,6 @@ inline std::string resolveProjectPath(const std::string& projectRoot, const std:
         return {};
     }
 
-    return combined.string();
+    const std::u8string u8 = combined.u8string();
+    return std::string(u8.begin(), u8.end());
 }

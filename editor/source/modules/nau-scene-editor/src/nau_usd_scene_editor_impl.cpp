@@ -667,7 +667,7 @@ bool NauUsdSceneEditor::movePrim(const std::string& path, double x, double y, do
     matrix.SetTranslateOnly(pxr::GfVec3d(x, y, z));
 
     const pxr::TfToken transformToken("xformOp:transform");
-    m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty, false>(
+    m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty, true>(
         prim.GetPath(), transformToken, pxr::VtValue(original), pxr::VtValue(matrix));
     return true;
 }

@@ -53,6 +53,18 @@ namespace Nau::AiTools
             const std::string path = args.value("path").toString().toStdString();
             const std::string content = args.value("content").toString().toStdString();
 
+            if (path.empty()) {
+                result.isError = true;
+                result.content = "File path is required.";
+                return result;
+            }
+            // Guard against silently truncating a file with empty content.
+            if (!args.contains("content") || content.empty()) {
+                result.isError = true;
+                result.content = "Content is required to write the file (refusing to truncate it to empty).";
+                return result;
+            }
+
             const std::string resolved = resolveProjectPath(projectRoot, path);
             if (resolved.empty()) {
                 result.isError = true;
