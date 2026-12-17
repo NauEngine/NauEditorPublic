@@ -62,7 +62,11 @@ namespace Nau::AiTools
                 if (!prim.IsValid()) {
                     continue;
                 }
-                out << "- " << prim.GetName().GetString()
+                // Prefer the display name (what the user sees in the outliner).
+                const std::string displayName = prim.GetDisplayName().empty()
+                    ? prim.GetName().GetString()
+                    : prim.GetDisplayName();
+                out << "- " << displayName
                     << " | path: " << prim.GetPath().GetString()
                     << " | type: " << prim.GetTypeName().GetString() << "\n";
             }

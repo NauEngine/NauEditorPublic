@@ -134,8 +134,15 @@ bool ContextManager::apply(AgentHistory& history)
         modified = true;
     }
 
-    // Step 1: trim the fattest entries first - old tool results.
-    if (trimToolResults(history) > 0) {
+    if (estimateTokens(history) <= m_tokenLimit) {
+        return modified;
+    }
+
+    // Step 1: over budget - trim the fattest tool results first. The per-message
+    // cap scales with the budget instead of a fixed 2k characters, so normal-sized
+    // results (e.g. a single 8k-char file) are not spuriously truncated.
+    const size_t maxChars = std::max<size_t>(4096, (m_tokenLimit * 4) / 10);
+    if (trimToolResults(history, maxChars) > 0) {
         modified = true;
     }
 
@@ -198,6 +205,9 @@ size_t ContextManager::sanitizeToolSequences(AgentHistory& history)
         }
 
         const auto ids = requestedToolCallIds(message);
+        // Copy the call JSONs up front: history.insert() below can reallocate and
+        // invalidate the `message` reference (use-after-free on toolCallsJson[k]).
+        const auto toolCallsJson = message.toolCallsJson;
         size_t j = i + 1;
         for (size_t k = 0; k < ids.size(); ++k) {
             const bool answered = j < history.size()
@@ -207,7 +217,7 @@ size_t ContextManager::sanitizeToolSequences(AgentHistory& history)
                 AgentMessage placeholder;
                 placeholder.role = AgentMessage::Role::Tool;
                 placeholder.toolCallId = ids[k];
-                placeholder.toolName = toolNameFromCallJson(message.toolCallsJson[k]);
+                placeholder.toolName = toolNameFromCallJson(toolCallsJson[k]);
                 placeholder.content = "[tool result unavailable: the turn was interrupted]";
                 placeholder.summary = "Interrupted";
                 history.insert(history.begin() + j, std::move(placeholder));

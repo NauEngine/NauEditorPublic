@@ -26,7 +26,7 @@ namespace
         "properties": {
             "name": {"type": "string", "description": "Name of the new scene object"},
             "typeName": {"type": "string", "description": "Prim type (default Xform)"},
-            "parentPath": {"type": "string", "description": "USD path of the parent (default /Root)"}
+            "parentPath": {"type": "string", "description": "USD path of the parent (default /)"}
         },
         "required": ["name"]
     })json";
@@ -79,7 +79,7 @@ namespace Nau::AiTools
 
             std::string name;
             std::string typeName = "Xform";
-            std::string parentPath = "/Root";
+            std::string parentPath = "/";
 
             QJsonParseError parseError;
             const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(argumentsJson), &parseError);

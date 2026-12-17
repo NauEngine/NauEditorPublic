@@ -1315,8 +1315,11 @@ void NauAIAssistantPanel::showQuestionCard(const QString& questionsJson)
                     connect(chip, &QPushButton::toggled, this, [applyChipStyle](bool selected) { applyChipStyle(selected); });
                     applyChipStyle(false);
 
-                    connect(chip, &QPushButton::clicked, this, [answerField, option]() {
-                        answerField->setText(option.toString());
+                    // Capture the text, not the QJsonValueRef from the range-for:
+                    // the array goes out of scope before the button is clicked.
+                    const QString optionText = option.toString();
+                    connect(chip, &QPushButton::clicked, this, [answerField, optionText]() {
+                        answerField->setText(optionText);
                     });
                 }
                 chipsLayout->addStretch(1);

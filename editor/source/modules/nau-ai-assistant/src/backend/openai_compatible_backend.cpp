@@ -394,15 +394,23 @@ void OpenAiCompatibleBackend::runRequest(AgentHistory history,
                         + ": " + (errorMessage.isEmpty() ? QString(QJsonDocument(errorObj).toJson(QJsonDocument::Compact)) : errorMessage).toStdString();
                     emitEvent(ctx, std::move(event));
                 } else {
-                    const QJsonObject choice = root.value("choices").toArray().first().toObject();
-                    AgentEvent deltaEvent;
-                    deltaEvent.type = AgentEvent::Type::TokenDelta;
-                    deltaEvent.text = choice.value("message").toObject().value("content").toString().toStdString();
-                    onEvent(deltaEvent);
+                    const QJsonArray choices = root.value("choices").toArray();
+                    if (choices.isEmpty()) {
+                        AgentEvent event;
+                        event.type = AgentEvent::Type::Error;
+                        event.errorMessage = "API returned no choices.";
+                        emitEvent(ctx, std::move(event));
+                    } else {
+                        const QJsonObject choice = choices.first().toObject();
+                        AgentEvent deltaEvent;
+                        deltaEvent.type = AgentEvent::Type::TokenDelta;
+                        deltaEvent.text = choice.value("message").toObject().value("content").toString().toStdString();
+                        onEvent(deltaEvent);
 
-                    AgentEvent completeEvent;
-                    completeEvent.type = AgentEvent::Type::MessageComplete;
-                    emitEvent(ctx, std::move(completeEvent));
+                        AgentEvent completeEvent;
+                        completeEvent.type = AgentEvent::Type::MessageComplete;
+                        emitEvent(ctx, std::move(completeEvent));
+                    }
                 }
             } else {
                 AgentEvent event;
