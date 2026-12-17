@@ -13,14 +13,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
-#ifdef _WIN32
-#include <windows.h>
-#include <wincrypt.h>
-#include <openssl/ssl.h>
-#include <openssl/x509.h>
-#include <openssl/x509_vfy.h>
-#endif
-
 #include <map>
 #include <sstream>
 
@@ -28,42 +20,6 @@
 namespace
 {
     const char* contentTypeHeader = "Content-Type: application/json";
-
-
-#ifdef _WIN32
-    // Loads the Windows system ROOT certificate store into the OpenSSL context,
-    // so TLS verification uses the OS certificate store instead of a bundled
-    // CA file.
-    CURLcode loadWindowsCaStore(CURL* curl, void* sslctx, void* userdata)
-    {
-        (void)curl;
-        (void)userdata;
-
-        SSL_CTX* ctx = static_cast<SSL_CTX*>(sslctx);
-        X509_STORE* store = SSL_CTX_get_cert_store(ctx);
-        if (store == nullptr) {
-            return CURLE_OK;
-        }
-
-        HCERTSTORE hStore = CertOpenSystemStoreW(0, L"ROOT");
-        if (hStore == nullptr) {
-            return CURLE_OK;  // Fall back to libcurl's default verification.
-        }
-
-        PCCERT_CONTEXT certContext = nullptr;
-        while ((certContext = CertEnumCertificatesInStore(hStore, certContext)) != nullptr) {
-            const unsigned char* encoded = certContext->pbCertEncoded;
-            X509* x509 = d2i_X509(nullptr, &encoded, certContext->cbCertEncoded);
-            if (x509 != nullptr) {
-                X509_STORE_add_cert(store, x509);
-                X509_free(x509);
-            }
-        }
-
-        CertCloseStore(hStore, 0);
-        return CURLE_OK;
-    }
-#endif
 
 
     struct ToolCallAccumulator
@@ -402,9 +358,7 @@ void OpenAiCompatibleBackend::runRequest(AgentHistory history,
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &ctx);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, static_cast<long>(config.timeoutSeconds));
-#ifdef _WIN32
-    curl_easy_setopt(curl, CURLOPT_SSL_CTX_FUNCTION, loadWindowsCaStore);
-#endif
+    curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
 
     const CURLcode performResult = curl_easy_perform(curl);
 
@@ -501,9 +455,7 @@ std::string OpenAiCompatibleBackend::checkConnection(const AgentBackendConfig& c
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &ctx);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
-#ifdef _WIN32
-    curl_easy_setopt(curl, CURLOPT_SSL_CTX_FUNCTION, loadWindowsCaStore);
-#endif
+    curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
 
     const CURLcode performResult = curl_easy_perform(curl);
 

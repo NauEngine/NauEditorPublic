@@ -2,7 +2,7 @@
 //
 // Copyright © 2026 N-GINN LLC. All rights reserved.
 
-#include "nau/builds/nau_build_controller.hpp"
+#include "nau/project_build/nau_build_controller.hpp"
 
 #include "nau/compiler/nau_source_compiler.hpp"
 #include "nau/nau_editor_engine_log.hpp"

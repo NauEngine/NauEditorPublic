@@ -3,7 +3,7 @@
 // Copyright © 2026 N-GINN LLC. All rights reserved.
 
 #include "nau_ai_tools.hpp"
-#include "nau/build/nau_build_controller.hpp"
+#include "nau/project_build/nau_build_controller.hpp"
 
 #include <QJsonDocument>
 #include <QJsonObject>

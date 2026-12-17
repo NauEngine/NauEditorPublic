@@ -15,7 +15,7 @@
 #include "ui/nau_ai_assistant_settings_dialog.hpp"
 
 #include "nau/app/nau_editor_interface.hpp"
-#include "nau/build/nau_build_controller.hpp"
+#include "nau/project_build/nau_build_controller.hpp"
 #include "nau_settings.hpp"
 #include "project/nau_project.hpp"
 
