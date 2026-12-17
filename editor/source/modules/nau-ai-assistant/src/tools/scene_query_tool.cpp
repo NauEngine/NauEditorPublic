@@ -4,11 +4,12 @@
 
 #include "nau_ai_tools.hpp"
 
-#include "nau/scene/scene.h"
-#include "nau/scene/scene_manager.h"
-#include "nau/scene/scene_object.h"
-#include "nau/scene/world.h"
-#include "nau/service/service_provider.h"
+#include "nau/nau_editor_plugin_manager.hpp"
+#include "nau/nau_usd_scene_editor.hpp"
+#include "nau/scene-manager/nau_usd_scene_manager.hpp"
+
+#include <pxr/usd/usd/prim.h>
+#include <pxr/usd/usd/stage.h>
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -24,15 +25,9 @@ namespace
     const char* schemaJson = R"json({
         "type": "object",
         "properties": {
-            "nameFilter": {"type": "string", "description": "Optional substring to filter objects by name"}
+            "nameFilter": {"type": "string", "description": "Optional substring to filter objects by display name"}
         }
     })json";
-
-
-    std::string stringFromView(eastl::string_view view)
-    {
-        return std::string(view.data(), view.size());
-    }
 
 
     std::string toLower(std::string value)
@@ -44,45 +39,36 @@ namespace
     }
 
 
-    // Dumps a whole subtree (used once a node matches the filter).
-    void dumpSubtree(nau::scene::SceneObject& object, const std::string& indent, std::ostringstream& out)
+    // The name the user sees in the outliner (displayName metadata, falling back
+    // to the prim name), matching what the other USD-based tools use.
+    std::string displayNameOf(const pxr::UsdPrim& prim)
     {
-        const auto children = object.getDirectChildObjects();
-        out << indent << "- " << stringFromView(object.getName()) << " (children: " << children.size() << ")\n";
-        for (auto* child : children) {
-            if (child != nullptr) {
-                dumpSubtree(*child, indent + "  ", out);
-            }
-        }
+        const std::string displayName = prim.GetDisplayName();
+        return displayName.empty() ? prim.GetName().GetString() : displayName;
     }
 
 
-    // Returns true if the subtree rooted at `object` contains a match.
-    // A matched node is printed together with its full subtree; a non-matching
-    // ancestor of a match is printed as a hierarchy path. Branches without any
-    // match are pruned entirely.
-    bool collectObject(nau::scene::SceneObject& object, const std::string& nameFilter,
-                       const std::string& indent, std::ostringstream& out)
+    // Recursively walks the USD prim hierarchy. A matched node is printed with its
+    // subtree; a non-matching ancestor of a match is printed as a path; branches
+    // without a match are pruned. Returns true if anything matched.
+    bool collectPrim(const pxr::UsdPrim& prim, const std::string& nameFilter,
+                     const std::string& indent, std::ostringstream& out)
     {
-        const std::string name = stringFromView(object.getName());
+        const std::string name = displayNameOf(prim);
         const bool selfMatches = nameFilter.empty() || toLower(name).find(toLower(nameFilter)) != std::string::npos;
-
-        if (selfMatches) {
-            dumpSubtree(object, indent, out);
-            return true;
-        }
 
         std::ostringstream childOut;
         bool anyChildMatches = false;
-        for (auto* child : object.getDirectChildObjects()) {
-            if (child != nullptr && collectObject(*child, nameFilter, indent + "  ", childOut)) {
+        for (const pxr::UsdPrim& child : prim.GetAllChildren()) {
+            if (collectPrim(child, nameFilter, indent + "  ", childOut)) {
                 anyChildMatches = true;
             }
         }
 
-        if (anyChildMatches) {
-            const auto children = object.getDirectChildObjects();
-            out << indent << "- " << name << " (children: " << children.size() << ")\n";
+        if (selfMatches || anyChildMatches) {
+            out << indent << "- " << name
+                << " | path: " << prim.GetPath().GetString()
+                << " | type: " << prim.GetTypeName().GetString() << "\n";
             out << childOut.str();
             return true;
         }
@@ -97,8 +83,8 @@ namespace Nau::AiTools
     {
         ToolDefinition definition;
         definition.name = "query_scene";
-        definition.description = "Enumerates the objects of the active engine scene(s) and returns "
-                                 "a digest of their names and hierarchy. Optionally filters by name; "
+        definition.description = "Enumerates the objects of the active USD scene and returns a digest of "
+                                 "their display names, USD paths and prim types. Optionally filters by name; "
                                  "the hierarchy (ancestors) is preserved for matched objects.";
         definition.parametersJsonSchema = schemaJson;
         definition.requiresConfirm = false;
@@ -113,33 +99,31 @@ namespace Nau::AiTools
                 nameFilter = doc.object().value("nameFilter").toString().toStdString();
             }
 
-            auto* sceneManager = nau::getServiceProvider().find<nau::scene::ISceneManager>();
-            if (sceneManager == nullptr) {
+            auto* sceneEditor = Nau::EditorServiceProvider().find<NauUsdSceneEditorInterface>();
+            if (sceneEditor == nullptr) {
                 result.isError = true;
-                result.content = "Scene manager is not available.";
+                result.content = "Scene editor is not available.";
                 return result;
             }
 
-            nau::scene::IWorld& world = sceneManager->getDefaultWorld();
-            const auto scenes = world.getScenes();
-            if (scenes.empty()) {
-                result.content = "No active scenes.";
+            auto* usdSceneManager = dynamic_cast<NauUsdSceneManager*>(sceneEditor->sceneManager().get());
+            if (usdSceneManager == nullptr) {
+                result.isError = true;
+                result.content = "USD scene manager is not available.";
+                return result;
+            }
+
+            const pxr::UsdStageRefPtr stage = usdSceneManager->currentScene();
+            if (!stage) {
+                result.content = "No scene is open.";
                 return result;
             }
 
             std::ostringstream out;
             bool anyMatch = false;
-            for (const auto& sceneRef : scenes) {
-                if (!sceneRef) {
-                    continue;
-                }
-
-                std::ostringstream sceneOut;
-                nau::scene::SceneObject& root = sceneRef->getRoot();
-                if (collectObject(root, nameFilter, "", sceneOut)) {
+            for (const pxr::UsdPrim& rootChild : stage->GetPseudoRoot().GetAllChildren()) {
+                if (collectPrim(rootChild, nameFilter, "", out)) {
                     anyMatch = true;
-                    out << "Scene: " << stringFromView(sceneRef->getName()) << "\n";
-                    out << sceneOut.str();
                 }
             }
 

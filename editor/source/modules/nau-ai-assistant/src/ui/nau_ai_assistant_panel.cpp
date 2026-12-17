@@ -496,6 +496,9 @@ void NauAIAssistantPanel::buildUi()
     inputSeparator->setStyleSheet(QString("background-color: %1;").arg(palette.brush(NauPalette::Role::BackgroundHeader).color().name()));
     rootLayout->addWidget(inputSeparator);
 
+    m_footerWidget = new QWidget(this);
+    m_footerWidget->setStyleSheet(QStringLiteral("background: transparent;"));
+
     auto* inputRow = new NauLayoutHorizontal;
     inputRow->setContentsMargins(10, 8, 10, 8);
     inputRow->setSpacing(8);
@@ -515,7 +518,8 @@ void NauAIAssistantPanel::buildUi()
         .arg(theme.colorAccent().name()));
     inputRow->addWidget(m_sendButton, 0, Qt::AlignVCenter);
 
-    rootLayout->addLayout(inputRow);
+    m_footerWidget->setLayout(inputRow);
+    rootLayout->addWidget(m_footerWidget);
 
     auto* hintSeparator = new NauFrame(this);
     hintSeparator->setFixedHeight(1);
@@ -772,6 +776,11 @@ void NauAIAssistantPanel::openSettings()
     if (dialog.showModal() == NauDialog::Accepted) {
         refreshProfileUi();
         syncBackendConfig();
+        // Re-render the onboarding checklist so checkboxes reflect the changes
+        // immediately (no restart required).
+        if (m_guideShown) {
+            showGuide();
+        }
     }
 }
 
@@ -1355,10 +1364,35 @@ void NauAIAssistantPanel::showGuide()
 
     auto* pageLayout = new QVBoxLayout(m_guidePage);
     pageLayout->setContentsMargins(0, 0, 0, 0);
-    pageLayout->addWidget(buildGuideContent(m_guidePage, [this]() {
+
+    // Wrap the guide in a scroll area so it fits on a 1080p screen without
+    // hiding the header.
+    auto* scroll = new QScrollArea(m_guidePage);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setStyleSheet(QStringLiteral("QScrollArea { background: transparent; }"));
+    scroll->setWidget(buildGuideContent(scroll, [this]() {
         m_chatStack->setCurrentWidget(m_chatArea);
         m_guideShown = false;
+        if (m_footerWidget != nullptr) {
+            m_footerWidget->show();
+        }
+        if (m_helpButton != nullptr) {
+            m_helpButton->setChecked(false);
+        }
     }));
+    pageLayout->addWidget(scroll);
+
+    // While the guide overlays the chat, hide the input footer and mark the help
+    // button as active so it is clear where the chat went.
+    if (m_footerWidget != nullptr) {
+        m_footerWidget->hide();
+    }
+    if (m_helpButton != nullptr) {
+        m_helpButton->setCheckable(true);
+        m_helpButton->setChecked(true);
+    }
 
     m_chatStack->setCurrentWidget(m_guidePage);
     m_guideShown = true;

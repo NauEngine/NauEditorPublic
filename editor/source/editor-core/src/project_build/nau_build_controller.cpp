@@ -87,12 +87,13 @@ void NauBuildController::startBuild(const QString& configName)
         }, Qt::QueuedConnection);
     };
 
-    m_thread = QThread::create([this, result, cancelFlag, progressSink]() {
+    m_thread = QThread::create([this, result, cancelFlag, progressSink, settings, projectRootDir, buildTool]() {
         NauWinDllCompilerCpp compiler;
-        // Real compile of the game module ("compile" job). buildProject() is the
-        // publish flow: it skips sources compilation and only copies resources,
-        // which is useless for catching build errors.
-        result->success = compiler.compileProjectSource(m_project, result->logs,
+        // Use the same flow as the editor's Build button (publish/package). A real
+        // compile (compileProjectSource) would try to relink the game module DLL
+        // that the editor currently has loaded, failing with LNK1168 and leaving
+        // the agent retrying the build in a loop.
+        result->success = compiler.buildProject(settings, projectRootDir, buildTool, result->logs,
             [](const QString&) {}, [cancelFlag]() { return cancelFlag->load(); }, progressSink);
     });
 

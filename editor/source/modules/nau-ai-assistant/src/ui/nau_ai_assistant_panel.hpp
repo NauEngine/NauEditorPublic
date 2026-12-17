@@ -127,6 +127,7 @@ private:
 
     NauLineEdit* m_input = nullptr;
     QPushButton* m_sendButton = nullptr;
+    QWidget* m_footerWidget = nullptr;
 
     // Streaming assistant message (incremental append, re-rendered on finish).
     QWidget* m_currentAssistantContainer = nullptr;
