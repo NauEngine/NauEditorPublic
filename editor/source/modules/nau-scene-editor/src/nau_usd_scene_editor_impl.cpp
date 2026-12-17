@@ -657,12 +657,9 @@ bool NauUsdSceneEditor::movePrim(const std::string& path, double x, double y, do
         return false;
     }
 
-    // Read the current transform matrix (identity if the prim has none), then
+    // Read the composed local transform (identity if the prim has none), then
     // replace only the translation component, keeping rotation and scale.
-    pxr::GfMatrix4d matrix(1.0);
-    if (const pxr::UsdAttribute attr = prim.GetAttribute(pxr::TfToken("xformOp:transform"))) {
-        attr.Get(&matrix);
-    }
+    pxr::GfMatrix4d matrix = NauUsdPrimUtils::localPrimTransform(prim);
     const pxr::GfMatrix4d original = matrix;
     matrix.SetTranslateOnly(pxr::GfVec3d(x, y, z));
 
