@@ -649,47 +649,17 @@ void NauAIAssistantPanel::buildSession()
         m_streamRaw.clear();
         m_autoRejectAll = false;
         setStatus(Status::Streaming);
-
-        auto* row = new QWidget(m_chatArea);
-        row->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
-        auto* rowLayout = new QHBoxLayout(row);
-        rowLayout->setContentsMargins(0, 0, 0, 0);
-        rowLayout->setSpacing(0);
-
-        auto* container = new QWidget(row);
-        container->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
-        container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        auto* containerLayout = new QVBoxLayout(container);
-        containerLayout->setContentsMargins(0, 0, 0, 0);
-        containerLayout->setSpacing(2);
-
-        auto* who = new NauLabel(QStringLiteral("%1 \u00b7 %2").arg(tr("Assistant"), QString::fromStdString(AiAssistantSettingsStorage::activeProfile().model.toStdString())), container);
-        who->setStyleSheet(QString("background: transparent; color: %1;").arg(Nau::Theme::current().colorAccent().name()));
-        containerLayout->addWidget(who);
-
-        auto* body = new QLabel(container);
-        body->setTextFormat(Qt::PlainText);
-        body->setWordWrap(true);
-        body->setTextInteractionFlags(Qt::TextSelectableByMouse);
-        body->setStyleSheet(QStringLiteral("background: transparent;"));
-        containerLayout->addWidget(body);
-
-        rowLayout->addWidget(container, 1);
-
-        m_currentAssistantContainer = container;
-        m_currentAssistantView = body;
-        // Negative marker: assistant messages are indented from the right.
-        m_messageContainers.push_back({container, -messageIndentFraction});
-        applyChatIndent(container, messageIndentFraction, false);
-        addChatWidget(row);
-        scrollToBottom();
+        createAssistantSegment();
     });
 
     connect(m_session.get(), &AgentSession::eventStreamDelta, this, [this](const QString& delta) {
-        m_streamRaw += delta;
-        if (m_currentAssistantView != nullptr) {
-            m_currentAssistantView->setText(m_streamRaw);
+        // A tool result was added between two streaming chunks: start a fresh
+        // segment below the tool card so the interleaving reads naturally.
+        if (m_currentAssistantView == nullptr) {
+            createAssistantSegment();
         }
+        m_streamRaw += delta;
+        m_currentAssistantView->setText(m_streamRaw);
         scrollToBottom();
     });
 
@@ -697,17 +667,7 @@ void NauAIAssistantPanel::buildSession()
         m_streaming = false;
         m_autoRejectAll = false;
         setStatus(Status::Ready);
-
-        if (m_currentAssistantView != nullptr) {
-            if (auto* layout = qobject_cast<QVBoxLayout*>(m_currentAssistantContainer->layout())) {
-                layout->removeWidget(m_currentAssistantView);
-                delete m_currentAssistantView;
-                renderAssistantSegments(layout, m_streamRaw);
-            }
-        }
-        m_streamRaw.clear();
-        m_currentAssistantView = nullptr;
-        m_currentAssistantContainer = nullptr;
+        finalizeCurrentSegment();
     });
 
     connect(m_session.get(), &AgentSession::eventError, this, [this](const QString& message) {
@@ -724,6 +684,9 @@ void NauAIAssistantPanel::buildSession()
     });
 
     connect(m_session.get(), &AgentSession::eventToolResultAdded, this, [this](const QString& toolName, const QString& summary, const QString& details) {
+        // Flush the streamed text so the tool card and the following text keep
+        // their natural order.
+        finalizeCurrentSegment();
         appendToolResult(toolName, summary, details);
     });
 
@@ -1167,6 +1130,57 @@ void NauAIAssistantPanel::appendToolResult(const QString& toolName, const QStrin
 
     addChatWidget(row);
     scrollToBottom();
+}
+
+void NauAIAssistantPanel::createAssistantSegment()
+{
+    auto* row = new QWidget(m_chatArea);
+    row->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+    auto* rowLayout = new QHBoxLayout(row);
+    rowLayout->setContentsMargins(0, 0, 0, 0);
+    rowLayout->setSpacing(0);
+
+    auto* container = new QWidget(row);
+    container->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+    container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    auto* containerLayout = new QVBoxLayout(container);
+    containerLayout->setContentsMargins(0, 0, 0, 0);
+    containerLayout->setSpacing(2);
+
+    auto* who = new NauLabel(QStringLiteral("%1 \u00b7 %2").arg(tr("Assistant"), QString::fromStdString(AiAssistantSettingsStorage::activeProfile().model.toStdString())), container);
+    who->setStyleSheet(QString("background: transparent; color: %1;").arg(Nau::Theme::current().colorAccent().name()));
+    containerLayout->addWidget(who);
+
+    auto* body = new QLabel(container);
+    body->setTextFormat(Qt::PlainText);
+    body->setWordWrap(true);
+    body->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    body->setStyleSheet(QStringLiteral("background: transparent;"));
+    containerLayout->addWidget(body);
+
+    rowLayout->addWidget(container, 1);
+
+    m_currentAssistantContainer = container;
+    m_currentAssistantView = body;
+    // Negative marker: assistant messages are indented from the right.
+    m_messageContainers.push_back({container, -messageIndentFraction});
+    applyChatIndent(container, messageIndentFraction, false);
+    addChatWidget(row);
+    scrollToBottom();
+}
+
+void NauAIAssistantPanel::finalizeCurrentSegment()
+{
+    if (m_currentAssistantView != nullptr && m_currentAssistantContainer != nullptr) {
+        if (auto* layout = qobject_cast<QVBoxLayout*>(m_currentAssistantContainer->layout())) {
+            layout->removeWidget(m_currentAssistantView);
+            delete m_currentAssistantView;
+            renderAssistantSegments(layout, m_streamRaw);
+        }
+    }
+    m_streamRaw.clear();
+    m_currentAssistantView = nullptr;
+    m_currentAssistantContainer = nullptr;
 }
 
 void NauAIAssistantPanel::appendSystemNote(const QString& text)

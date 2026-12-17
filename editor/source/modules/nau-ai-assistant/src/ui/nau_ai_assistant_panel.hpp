@@ -79,6 +79,8 @@ private:
     void renderHistory();
     void addChatWidget(QWidget* widget);
     void renderAssistantSegments(QVBoxLayout* layout, const QString& markdown);
+    void createAssistantSegment();
+    void finalizeCurrentSegment();
     void updateMessageMaxWidths();
     void updateCodeBlockHeights();
     void applyChatIndent(QWidget* container, double indentFraction, bool isUserMessage);
