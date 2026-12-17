@@ -213,7 +213,7 @@ namespace Nau::AiTools
     {
         ToolDefinition definition;
         definition.name = "scene_move_object";
-        definition.description = "Moves a scene object to the given world position (undo-safe). "
+        definition.description = "Moves a scene object to the given local position (undo-safe). "
                                  "Always use this to move objects; never edit scene files for that.";
         definition.parametersJsonSchema = R"json({
             "type": "object",
