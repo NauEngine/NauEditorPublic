@@ -47,8 +47,18 @@ void NauAIAssistant::postInitialize()
     m_panel = new NauAIAssistantPanel(m_mainEditor, nullptr);
     m_dockWidget->setWidget(m_panel);
 
-    // Open the assistant as a right-side panel by default.
-    m_dockManager->addDockWidget(ads::RightDockWidgetArea, m_dockWidget);
+    // Add the assistant as a tab in the existing Inspector / Scene Settings dock
+    // instead of a separate oversized panel; fall back to a right-side dock if
+    // the inspector dock is not available.
+    if (auto* inspectorDock = m_dockManager->findDockWidget(QStringLiteral("DockInspector"))) {
+        if (inspectorDock->dockAreaWidget() != nullptr) {
+            m_dockManager->addDockWidgetTabToArea(m_dockWidget, inspectorDock->dockAreaWidget());
+        } else {
+            m_dockManager->addDockWidget(ads::RightDockWidgetArea, m_dockWidget);
+        }
+    } else {
+        m_dockManager->addDockWidget(ads::RightDockWidgetArea, m_dockWidget);
+    }
 
     if (m_mainEditor != nullptr) {
         m_mainEditor->mainWindow().registerDockWidgetInViewMenu(m_dockWidget);
