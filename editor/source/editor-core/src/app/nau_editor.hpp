@@ -92,8 +92,6 @@ private:
 #endif
 
 private:
-    inline static const char* const m_launchLoggerName = "Build";
-
     std::unique_ptr<NauEditorWindowAbstract> m_mainWindow;
     NauAssetManagerInterfacePtr m_assetManager;
     NauThumbnailManagerInterfacePtr m_thumbnailManager;

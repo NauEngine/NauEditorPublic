@@ -25,6 +25,7 @@
 #include "nau_content_creator.hpp"
 #include "browser/nau_file_operations.hpp"
 #include "browser/nau_project_browser_item_type_resolver.hpp"
+#include "log/nau_log_constants.hpp"
 #include "nau_log.hpp"
 #include "nau_settings.hpp"
 
@@ -470,10 +471,13 @@ void NauEditor::openBuildWindow()
     NED_TRACE("Launch project requested");
     NED_ASSERT(m_project);
 
+    if (auto* logger = m_mainWindow->logger()) {
+        logger->switchTab(NauLogConstants::consoleTabName());
+    }
+
     auto* buildDialog = new NauBuildStartupDailog(*m_project, m_mainWindow.get());
     buildDialog->setAttribute(Qt::WA_DeleteOnClose);
     buildDialog->open();
-    m_mainWindow->logger()->switchTab(m_launchLoggerName);
 }
 
 void NauEditor::showCommandHistory(const NauToolButton& button)

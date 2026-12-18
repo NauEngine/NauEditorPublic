@@ -295,7 +295,16 @@ NauDockWidget* NauTabbedLoggerWidget::getTab(const QString& name)
 
 void NauTabbedLoggerWidget::switchTab(const QString& name)
 {
-    // TODO: error checking
-    NED_ASSERT(m_tabs.find(name) != m_tabs.end());
-    dockAreaWidget()->setCurrentDockWidget(m_tabs[name]);
+    const auto it = m_tabs.find(name);
+    if (it == m_tabs.end() || it->second == nullptr) {
+        NED_WARNING("Failed to switch logger tab: tab {} was not found", name);
+        return;
+    }
+
+    NauDockWidget* tab = it->second;
+    if (tab->dockManager() != nullptr) {
+        tab->toggleView(true);
+    } else if (auto* dockArea = tab->dockAreaWidget()) {
+        dockArea->setCurrentDockWidget(tab);
+    }
 }
