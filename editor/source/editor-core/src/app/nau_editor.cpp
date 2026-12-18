@@ -23,7 +23,9 @@
 #include "project/nau_project_manager_window.hpp"
 #include "nau_asset_importer.hpp"
 #include "nau_content_creator.hpp"
+#include "browser/nau_file_operations.hpp"
 #include "browser/nau_project_browser_item_type_resolver.hpp"
+#include "log/nau_log_constants.hpp"
 #include "nau_log.hpp"
 #include "nau_settings.hpp"
 
@@ -370,6 +372,16 @@ void NauEditor::initAssetManagerModule()
 {
     auto& assetProcessor = Nau::EditorServiceProvider().get<NauAssetFileProcessorInterface>();
     m_assetManager = std::make_shared<NauAssetManager>(&assetProcessor);
+
+    NauFileOperations::setAssetMetaOperations({
+        [&assetProcessor](const QString& metaFilePath) {
+            return QString::fromStdString(assetProcessor.assetSourceFile(metaFilePath.toStdString()));
+        },
+        m_project->path().root().absolutePath(),
+        [&assetProcessor](const QString& metaPath, const QString& newMetaPath, const QString& newSourcePath) {
+            return assetProcessor.duplicatePairedAsset(metaPath.toStdString(), newMetaPath.toStdString(), newSourcePath.toStdString());
+        },
+    });
     m_assetManager->initialize(*m_project);
 
     NauFileAccess::setAssetManager(m_assetManager.get());
@@ -459,14 +471,13 @@ void NauEditor::openBuildWindow()
     NED_TRACE("Launch project requested");
     NED_ASSERT(m_project);
 
-    NauBuildStartupDailog buildDialog(*m_project, m_mainWindow.get());
-
-    if (buildDialog.exec() != QDialog::Accepted) {
-        NED_TRACE("Launch project rejected");
-        return;
+    if (auto* logger = m_mainWindow->logger()) {
+        logger->switchTab(NauLogConstants::consoleTabName());
     }
 
-    m_mainWindow->logger()->switchTab(m_launchLoggerName);
+    auto* buildDialog = new NauBuildStartupDailog(*m_project, m_mainWindow.get());
+    buildDialog->setAttribute(Qt::WA_DeleteOnClose);
+    buildDialog->open();
 }
 
 void NauEditor::showCommandHistory(const NauToolButton& button)

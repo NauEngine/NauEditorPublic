@@ -287,6 +287,9 @@ public:
     // * NauIcon::Disabled - a pixmap when the icon isn't available.
     virtual NauIcon iconSendPrimaryStyle() const = 0;
 
+    // Help (question mark) icon for tertiary tool buttons, e.g. the assistant guide.
+    virtual NauIcon iconHelp() const = 0;
+
     // Implementations must return filled NauIcon according to the following:
     // * NauIcon::Normal - a pixmap when the user is not interacting with icon, but it is available.
     // * NauIcon::Active - a pixmap when the user moving the mouse over the close button.
@@ -531,4 +534,15 @@ public:
     virtual NauWidgetStyle styleFeedbackTextEditWidget() const = 0;
 
     virtual NauWidgetStyle styleResourceWidget() const = 0;
+
+    // Semantic accent color (primary brand blue), used for interactive highlights.
+    virtual NauColor colorAccent() const = 0;
+
+    // Semantic success (green) and danger (red) colors, used for status indicators.
+    virtual NauColor colorSuccess() const = 0;
+    virtual NauColor colorDanger() const = 0;
+
+    // Style for the assistant panel pills (profile/quality). Metrics (radius)
+    // come from the theme so the pills match the editor's button style.
+    virtual NauWidgetStyle styleAssistantPill() const = 0;
 };

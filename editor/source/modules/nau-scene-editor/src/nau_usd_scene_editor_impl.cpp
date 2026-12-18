@@ -26,7 +26,14 @@
 #include "nau/editor-engine/nau_editor_engine_services.hpp"
 #include "viewport/nau_outline_manager.hpp"
 
+#include <pxr/base/gf/vec2d.h>
+#include <pxr/base/gf/vec3d.h>
+#include <pxr/base/gf/vec4d.h>
+
 #include <unordered_set>
+#include <vector>
+#include <cctype>
+#include <cstdlib>
 
 
 // ** Helpers
@@ -133,14 +140,23 @@ void NauUsdSceneEditor::postInitialize()
 
 void NauUsdSceneEditor::preTerminate()
 {
+    m_selectionContainer->selectionChangedDelegate.deleteCallback(m_cameraPreviewCallbackId);
     // Drain camera mesh activations
-    m_sceneSynchronizer->stopCameraVisuals();
+    if (m_sceneSynchronizer)
+    {
+        m_sceneSynchronizer->stopCameraVisuals();
+    }
     // Unlink viewport from container
     m_viewport->setParent(nullptr);
 }
 
 void NauUsdSceneEditor::terminate()
 {
+    if (m_sceneSynchronizer)
+    {
+        m_selectionContainer->selectionChangedDelegate.deleteCallback(m_cameraPreviewCallbackId);
+        m_sceneSynchronizer->setCameraPreviewPrim({});
+    }
     m_sceneSynchronizer.reset();
 
     nau::getServiceProvider().get<NauOutlineManager>().reset();
@@ -216,7 +232,7 @@ void NauUsdSceneEditor::initPrimFactory()
     factory.addCreator("AudioEmitter", std::make_shared<NauDefaultUsdPrimCreator>());
     // TODO:
     // factory.addCreator("AudioListener", std::make_shared<NauDefaultUsdPrimCreator>());
-    factory.addCreator("NauAssetVFX", std::make_shared<NauResourceUsdPrimCreator>("../particles/baseVFX.usda.nausd", pxr::SdfPath("/Root/VFX")), "VFXInstance");
+    factory.addCreator("NauAssetVFX", std::make_shared<NauResourceUsdPrimCreator>("../particles/baseVFX.usda.nausd", pxr::SdfPath("/Root/VFX")), NauUsdPrimUtils::displayNameForPrimType("NauAssetVFX"));
     factory.addCreator("AnimationController", std::make_shared<NauDefaultUsdPrimCreator>());
     factory.addCreator("AnimationSkeleton", std::make_shared<NauDefaultUsdPrimCreator>());
     factory.addCreator("RigidBodyCube", std::make_shared<NauDefaultUsdPrimCreator>());
@@ -479,6 +495,11 @@ void NauUsdSceneEditor::initViewportWidget()
 
     viewportContainer->setViewport(m_viewport, mainWindow.shortcutHub(), m_toolbar);
 
+    m_cameraPreviewCallbackId = m_selectionContainer->selectionChangedDelegate.addCallback([this](const NauUsdPrimsSelection& selection)
+    {
+        m_sceneSynchronizer->setCameraPreviewPrim(selection.empty() ? pxr::UsdPrim{} : selection.back());
+    });
+
     viewportContainer->connect(viewportContainer, &NauViewportContainerWidget::eventFocusRequested, [this]() {
         if (auto&& path = m_selectionContainer->lastSelectedPath(); !path.empty()) {
             m_sceneSynchronizer->focusOnObject(pxr::SdfPath(path));
@@ -538,6 +559,7 @@ void NauUsdSceneEditor::initViewportTools()
 
 void NauUsdSceneEditor::onSceneLoaded(pxr::UsdStageRefPtr scene, NauUsdSceneSynchronizer::SyncMode syncMode)
 {
+    m_sceneSynchronizer->setCameraPreviewPrim({});
     m_selectionContainer->clear(false);
     m_uiTranslator.reset();
     m_outlinerClient->clearItems();
@@ -553,6 +575,11 @@ void NauUsdSceneEditor::onSceneLoaded(pxr::UsdStageRefPtr scene, NauUsdSceneSync
 
     if (m_sceneSyncMode == NauUsdSceneSynchronizer::SyncMode::FromEditor) {
         m_sceneSynchronizer->startSyncFromEditorScene(scene);
+        const auto& selection = m_selectionContainer->selection();
+        if (!selection.empty())
+        {
+            m_sceneSynchronizer->setCameraPreviewPrim(selection.back());
+        }
     } else {
         const std::string coreScenePath = currentCoreScenePath();
         m_sceneSynchronizer->startSyncFromEngineScene(scene, coreScenePath);
@@ -613,6 +640,119 @@ PXR_NS::UsdPrim NauUsdSceneEditor::createPrim(const PXR_NS::SdfPath& parentPath,
     return usdSceneManager->currentScene()->GetPrimAtPath(PXR_NS::SdfPath(uniquePath));
 }
 
+void NauUsdSceneEditor::removePrim(const std::string& path)
+{
+    m_sceneUndoRedoSystem->addCommand<NauCommandRemoveUsdPrim>(path);
+}
+
+bool NauUsdSceneEditor::movePrim(const std::string& path, double x, double y, double z)
+{
+    auto* usdSceneManager = dynamic_cast<NauUsdSceneManager*>(this->sceneManager().get());
+    if (usdSceneManager == nullptr || usdSceneManager->currentScene() == nullptr) {
+        return false;
+    }
+
+    const pxr::UsdPrim prim = usdSceneManager->currentScene()->GetPrimAtPath(pxr::SdfPath(path));
+    if (!prim.IsValid()) {
+        return false;
+    }
+
+    // Read the composed local transform (identity if the prim has none), then
+    // replace only the translation component, keeping rotation and scale.
+    pxr::GfMatrix4d matrix = NauUsdPrimUtils::localPrimTransform(prim);
+    const pxr::GfMatrix4d original = matrix;
+    matrix.SetTranslateOnly(pxr::GfVec3d(x, y, z));
+
+    const pxr::TfToken transformToken("xformOp:transform");
+    m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty, true>(
+        prim.GetPath(), transformToken, pxr::VtValue(original), pxr::VtValue(matrix));
+    return true;
+}
+
+void NauUsdSceneEditor::setPrimProperty(const std::string& path, const std::string& propName, const std::string& valueString)
+{
+    PXR_NS::VtValue value;
+
+    // Vector values: "(x, y)" / "(x, y, z)" / "(x, y, z, w)" -> GfVec.
+    // Needed to move objects (xformOp:translate) and similar non-scalar properties.
+    if (valueString.size() >= 2 && valueString.front() == '(' && valueString.back() == ')') {
+        std::vector<double> numbers;
+        const std::string inner = valueString.substr(1, valueString.size() - 2);
+        size_t pos = 0;
+        bool parseOk = true;
+        while (pos <= inner.size() && parseOk) {
+            const size_t comma = inner.find(',', pos);
+            const std::string token = inner.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+            char* end = nullptr;
+            const double d = std::strtod(token.c_str(), &end);
+            parseOk = end != token.c_str();
+            while (end != nullptr && *end == ' ') {
+                ++end;
+            }
+            parseOk = parseOk && (end == nullptr || *end == '\0');
+            if (parseOk) {
+                numbers.push_back(d);
+            }
+            if (comma == std::string::npos) {
+                break;
+            }
+            pos = comma + 1;
+        }
+
+        if (parseOk && numbers.size() == 2) {
+            value = PXR_NS::VtValue(PXR_NS::GfVec2d(numbers[0], numbers[1]));
+        } else if (parseOk && numbers.size() == 3) {
+            value = PXR_NS::VtValue(PXR_NS::GfVec3d(numbers[0], numbers[1], numbers[2]));
+        } else if (parseOk && numbers.size() == 4) {
+            value = PXR_NS::VtValue(PXR_NS::GfVec4d(numbers[0], numbers[1], numbers[2], numbers[3]));
+        } else if (parseOk) {
+            NED_WARNING("Unsupported vector size {} for property {} on {}", numbers.size(), propName, path);
+            return;
+        } else {
+            NED_WARNING("Failed to parse vector value '{}' for property {} on {}", valueString, propName, path);
+            return;
+        }
+
+        m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty>(
+            PXR_NS::SdfPath(path), PXR_NS::TfToken(propName), value);
+        return;
+    }
+
+    if (valueString == "true") {
+        value = PXR_NS::VtValue(true);
+    } else if (valueString == "false") {
+        value = PXR_NS::VtValue(false);
+    } else {
+        bool isInteger = !valueString.empty();
+        for (char ch : valueString) {
+            if (!std::isdigit(static_cast<unsigned char>(ch)) && ch != '-') {
+                isInteger = false;
+                break;
+            }
+        }
+        if (isInteger) {
+            char* end = nullptr;
+            const long parsed = std::strtol(valueString.c_str(), &end, 10);
+            if (end == valueString.c_str() || *end != '\0') {
+                NED_WARNING("Failed to parse integer '{}' for property {} on {}", valueString, propName, path);
+                return;
+            }
+            value = PXR_NS::VtValue(static_cast<int>(parsed));
+        } else {
+            char* end = nullptr;
+            const double d = std::strtod(valueString.c_str(), &end);
+            if (end != nullptr && *end == '\0' && end != valueString.c_str()) {
+                value = PXR_NS::VtValue(d);
+            } else {
+                value = PXR_NS::VtValue(valueString);
+            }
+        }
+    }
+
+    m_sceneUndoRedoSystem->addCommand<NauCommandChangeUsdPrimProperty>(
+        PXR_NS::SdfPath(path), PXR_NS::TfToken(propName), value);
+}
+
 void NauUsdSceneEditor::addPrimsFromOther(const std::vector<PXR_NS::UsdPrim>& prims)
 {
     // Need to avoid infinite recursion, if we added a copied objects as childs of one of copied objects
@@ -641,13 +781,8 @@ void NauUsdSceneEditor::addPrimFromOther(const pxr::SdfPathSet& primsPaths, PXR_
         return;
     }
 
-    pxr::TfToken creationType = other.GetTypeName();
-    const pxr::UsdAttribute componentTypeAttribute = other.GetAttribute(pxr::TfToken("componentTypeName"));
-    std::string componentTypeName;
-    if (componentTypeAttribute && componentTypeAttribute.Get(&componentTypeName) && componentTypeName == "nau::scene::CameraComponent")
-    {
-        creationType = pxr::TfToken(componentTypeName);
-    }
+    const pxr::TfToken cameraType = NauUsdPrimUtils::cameraComponentType(other);
+    const pxr::TfToken creationType = cameraType.IsEmpty() ? other.GetTypeName() : cameraType;
 
     std::string uniquePath = "";
     PXR_NS::UsdPrim newPrim = createPrim(parentPath, other.GetName(), creationType, NauUsdPrimUtils::isPrimComponent(other), uniquePath);

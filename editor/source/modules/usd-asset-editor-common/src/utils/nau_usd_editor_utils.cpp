@@ -91,11 +91,36 @@ void NauUsdSceneUtils::removeInvalidSymbolsFromPrimName(std::string& primName, c
 
 // ** NauUsdPrimUtils
 
+pxr::TfToken NauUsdPrimUtils::cameraComponentType(const pxr::UsdPrim& prim)
+{
+    static const pxr::TfToken attributeName("componentTypeName");
+    static const pxr::TfToken cameraType("nau::scene::CameraComponent");
+    const auto attribute = prim.GetAttribute(attributeName);
+    std::string type;
+    return attribute && attribute.Get(&type) && type == cameraType.GetString() ? cameraType : pxr::TfToken{};
+}
+
 bool NauUsdPrimUtils::isPrimComponent(pxr::UsdPrim prim)
 {
     pxr::TfToken kindToken;
     prim.GetKind(&kindToken);
     return (pxr::KindRegistry::IsComponent(kindToken) || pxr::KindRegistry::IsSubComponent(kindToken));
+}
+
+std::string NauUsdPrimUtils::displayNameForPrimType(const std::string& typeName)
+{
+    const QString type = QString::fromStdString(typeName);
+
+    // VFXInstance is the root prim type of an .nvfx asset.
+    // NauAssetVFX is the type of the corresponding prim placed in a scene.
+    if (type == QStringLiteral("VFXInstance")) {
+        return QCoreApplication::translate("NauUsdPrimUtils", "VFX Asset").toStdString();
+    }
+    if (type == QStringLiteral("NauAssetVFX")) {
+        return QCoreApplication::translate("NauUsdPrimUtils", "VFX Instance").toStdString();
+    }
+
+    return typeName;
 }
 
 PXR_NS::UsdGeomXformOp NauUsdPrimUtils::forceAddTransformOpOrder(PXR_NS::UsdGeomXformable& xformable)

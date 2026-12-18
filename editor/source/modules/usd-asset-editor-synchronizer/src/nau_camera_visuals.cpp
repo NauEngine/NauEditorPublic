@@ -2,11 +2,15 @@
 // Use of this source code is governed by a BSD-3 Clause license that can be found in the LICENSE file.
 
 #include "nau_camera_visuals.hpp"
+#include "nau_camera_preview_layout.hpp"
 
-#include <EASTL/unordered_set.h>
+#include "nau_camera_transform.hpp"
+#include "pxr/usd/usdGeom/xformCache.h"
 
 #include <utility>
 
+#include "nau/graphics/core_graphics.h"
+#include "nau/render/render_window.h"
 #include "nau/scene/scene_factory.h"
 #include "nau/scene/scene_manager.h"
 #include "nau/scene/scene_object.h"
@@ -14,9 +18,9 @@
 
 namespace nau::editor
 {
-    CameraVisuals::CameraVisuals(scene::IScene& scene, TransformResolver transformResolver) :
+    CameraVisuals::CameraVisuals(scene::IScene& scene, PrimResolver primResolver) :
         m_scene(scene),
-        m_transformResolver(std::move(transformResolver))
+        m_primResolver(std::move(primResolver))
     {
         for (const scene::Component* component : scene.getRoot().getComponents(true))
         {
@@ -49,6 +53,7 @@ namespace nau::editor
     async::Task<> CameraVisuals::shutdown()
     {
         m_running = false;
+        setPreviewCamera({});
         m_registration.reset();
         for (auto& [uid, visual] : m_visuals)
         {
@@ -63,6 +68,7 @@ namespace nau::editor
             m_visualScene = nullptr;
         }
         m_visuals.clear();
+        m_editorBillboards.clear();
     }
 
     Uid CameraVisuals::cameraUidForMesh(Uid meshUid) const
@@ -85,12 +91,87 @@ namespace nau::editor
                    : NullUid;
     }
 
+    void CameraVisuals::setPreviewCamera(std::function<PreviewCamera()> resolver)
+    {
+        m_resolvePreviewCamera = std::move(resolver);
+        updatePreview();
+    }
+
+    void CameraVisuals::trackEditorBillboard(scene::BillboardComponent& billboard)
+    {
+        m_editorBillboards.emplace_back(billboard);
+        m_previewDirty = true;
+    }
+
+    void CameraVisuals::updatePreview()
+    {
+        const auto [uid, worldPose] = m_running && m_resolvePreviewCamera ? m_resolvePreviewCamera() : PreviewCamera{};
+        const auto visual = m_visuals.find(uid);
+        const bool hasCamera = visual != m_visuals.end() && visual->second.camera;
+        if (!hasCamera && !m_previewCameraUid)
+        {
+            return;
+        }
+        auto* graphics = getServiceProvider().find<ICoreGraphics>();
+        auto window = graphics ? graphics->getDefaultRenderWindow().acquire() : nullptr;
+        if (!window)
+        {
+            return;
+        }
+
+        QRect rect;
+        if (hasCamera)
+        {
+            int32_t width = 0, height = 0;
+            window->getViewportSize(width, height);
+            rect = cameraPreviewRect(width, height);
+        }
+        if (rect.isEmpty())
+        {
+            if (m_previewCameraUid)
+            {
+                window->setCameraPreview(std::nullopt);
+                m_previewCameraUid = NullUid;
+            }
+            return;
+        }
+
+        if (uid == m_previewCameraUid && rect == m_previewRect && worldPose == m_submittedPose && !m_previewDirty)
+        {
+            return;
+        }
+
+        render::CameraPreview preview{uid, {}, worldPose, CameraPreviewRenderWidth, CameraPreviewRenderHeight,
+                                      rect.x(), rect.y(), rect.width(), rect.height()};
+        preview.excludedComponents.reserve(m_visuals.size() + m_editorBillboards.size());
+        for (const auto& [cameraUid, cameraVisual] : m_visuals)
+        {
+            if (cameraVisual.mesh)
+            {
+                preview.excludedComponents.push_back(cameraVisual.mesh->getUid());
+            }
+        }
+        for (const auto& billboard : m_editorBillboards)
+        {
+            if (billboard)
+            {
+                preview.excludedComponents.push_back(billboard->getUid());
+            }
+        }
+        window->setCameraPreview(std::move(preview));
+        m_previewCameraUid = uid;
+        m_previewRect = rect;
+        m_submittedPose = worldPose;
+        m_previewDirty = false;
+    }
+
     scene::SceneObject::Ptr CameraVisuals::createVisual(Visual& visual)
     {
         scene::SceneObject::Ptr object = getServiceProvider().get<scene::ISceneFactory>().createSceneObject<scene::StaticMeshComponent>();
         object->setName("Editor camera mesh");
         scene::StaticMeshComponent& mesh = object->getRootComponent<scene::StaticMeshComponent>();
         visual.mesh = mesh;
+        m_previewDirty = true;
         mesh.setMeshGeometry(StaticMeshAssetRef("file:/editor_camera/SM_EditorCamera_Nau.gltf+[mesh/0]"));
         mesh.setMaterial(MaterialAssetRef("file:/editor_camera/M_EditorCamera_Nau.nmat_inst_json"));
         mesh.setCastShadow(false);
@@ -104,35 +185,50 @@ namespace nau::editor
         {
             return;
         }
-        if (const scene::CameraComponent* camera = component.as<const scene::CameraComponent*>())
+        if (component.is<scene::CameraComponent>())
         {
-            Visual& visual = m_visuals.try_emplace(camera->getUid()).first->second;
-            // USD reparenting can replace a component before its old visual is
-            // removed. Retain the mesh and any pending activation for this UID.
-            visual.camera = *const_cast<scene::CameraComponent*>(camera);
-            visual.dirty = true;
+            auto* active = getServiceProvider().get<scene::ISceneManagerInternal>().findComponent(component.getUid());
+            if (active != &component)
+            {
+                return;
+            }
+            Visual& visual = m_visuals[component.getUid()];
+            if (visual.camera.get() != active)
+            {
+                // A replacement can reuse the UID while the old mesh is still activating.
+                visual.camera = *active->as<scene::CameraComponent*>();
+                visual.prim = {};
+                visual.dirty = true;
+            }
         }
     }
 
     void CameraVisuals::updateTransform(Visual& visual)
     {
-        const math::Transform transform = m_transformResolver ? m_transformResolver(*visual.camera) : visual.camera->getWorldTransform();
+        if (!visual.prim && m_primResolver)
+        {
+            visual.prim = m_primResolver(*visual.camera);
+        }
+        const math::Transform transform = visual.prim
+            ? cameraTransformFromMatrix(pxr::UsdGeomXformCache().GetLocalToWorldTransform(visual.prim))
+            : visual.camera->getWorldTransform();
         visual.mesh->setWorldTransform(transform);
         visual.dirty = false;
     }
 
-    void CameraVisuals::updateTransforms()
+    void CameraVisuals::updateCameraPrim(const scene::Component& camera, const pxr::UsdPrim& prim)
     {
-        if (!m_running)
+        auto entry = m_visuals.find(camera.getUid());
+        if (entry == m_visuals.end() || entry->second.camera.get() != &camera)
         {
             return;
         }
-        for (auto& [uid, visual] : m_visuals)
+        Visual& visual = entry->second;
+        visual.prim = prim;
+        visual.dirty = true;
+        if (m_running && visual.mesh && (!visual.activation || visual.activation.isReady()))
         {
-            if (visual.camera && visual.mesh && (!visual.activation || visual.activation.isReady()))
-            {
-                updateTransform(visual);
-            }
+            updateTransform(visual);
         }
     }
 
@@ -157,6 +253,7 @@ namespace nau::editor
                     visual.mesh->getParentObject().destroy();
                 }
                 visualEntry = m_visuals.erase(visualEntry);
+                m_previewDirty = true;
                 continue;
             }
 
@@ -184,6 +281,11 @@ namespace nau::editor
         if (m_running)
         {
             updateVisuals();
+            if (eastl::erase_if(m_editorBillboards, [](const auto& billboard) { return !billboard; }))
+            {
+                m_previewDirty = true;
+            }
+            updatePreview();
         }
     }
 
@@ -234,12 +336,13 @@ namespace nau::editor
 
     void CameraVisuals::onComponentsChange(eastl::span<const scene::Component*> components)
     {
-        const eastl::unordered_set<const scene::Component*> changed(components.begin(), components.end());
-        for (auto& [uid, visual] : m_visuals)
+        for (const scene::Component* component : components)
         {
-            if (visual.camera && changed.contains(visual.camera.get()))
+            auto entry = m_visuals.find(component->getUid());
+            // Bound meshes already follow USD notices, including changes to ancestors.
+            if (entry != m_visuals.end() && entry->second.camera.get() == component && !entry->second.prim)
             {
-                visual.dirty = true;
+                entry->second.dirty = true;
             }
         }
     }

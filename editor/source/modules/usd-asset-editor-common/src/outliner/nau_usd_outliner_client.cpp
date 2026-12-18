@@ -214,7 +214,7 @@ void NauUsdOutlinerClient::updateItemFromPrimInternal(QTreeWidgetItem* item, pxr
     item->setIcon(+NauWorldOutlineTableWidget::Columns::Disabled, *m_outlinerTab.availabilityIcon());
     item->setIcon(+NauWorldOutlineTableWidget::Columns::Name, Nau::Theme::current().iconResourcePlaceholder());
     item->setText(+NauWorldOutlineTableWidget::Columns::Name, displayName.c_str());
-    item->setText(+NauWorldOutlineTableWidget::Columns::Type, typeName.c_str());
+    item->setText(+NauWorldOutlineTableWidget::Columns::Type, NauUsdPrimUtils::displayNameForPrimType(typeName).c_str());
     // item->setText(+NauWorldOutlineTableWidget::Columns::Modified, "01.01.1970");
     // item->setText(+NauWorldOutlineTableWidget::Columns::Tags, {});
     // item->setText(+NauWorldOutlineTableWidget::Columns::Layer, "Main layer: 0");

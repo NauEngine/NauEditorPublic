@@ -26,6 +26,7 @@ public:
     void processEvents() { m_app.processEvents(); }
 
     bool ignoreProjectModules() { return m_ignoreProjectModules; }
+    QString projectPath() const { return m_projectPath; }
 
     static std::string sessionID();
     static QString name();
@@ -36,4 +37,5 @@ private:
     std::unique_ptr<NauEditorTranslator> m_translator;
 
     bool m_ignoreProjectModules = false;
+    QString m_projectPath;
 };
