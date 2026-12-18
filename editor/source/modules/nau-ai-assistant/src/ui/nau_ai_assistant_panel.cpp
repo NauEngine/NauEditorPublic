@@ -542,7 +542,13 @@ void NauAIAssistantPanel::buildUi()
         }
     });
     connect(m_settingsButton, &NauToolButton::clicked, this, &NauAIAssistantPanel::openSettings);
-    connect(m_helpButton, &NauToolButton::clicked, this, &NauAIAssistantPanel::showGuide);
+    connect(m_helpButton, &NauToolButton::clicked, this, [this]() {
+        if (m_guideShown) {
+            closeGuide();
+        } else {
+            showGuide();
+        }
+    });
     connect(m_input, &NauLineEdit::returnPressed, this, &NauAIAssistantPanel::handleSend);
     connect(m_profilePill, &NauToolButton::clicked, this, &NauAIAssistantPanel::showProfileMenu);
     connect(m_qualityPill, &NauToolButton::clicked, this, &NauAIAssistantPanel::showQualityMenu);
@@ -865,9 +871,8 @@ bool NauAIAssistantPanel::handleSlashCommand(const QString& text)
         m_streaming = false;
         setStatus(Status::Ready);
         m_streamRaw.clear();
-        // Clear the conversation and show the onboarding guide again.
+        // Clear the conversation. Do not reopen the onboarding guide here.
         clearChat();
-        showGuide();
         return true;
     }
 
@@ -1387,14 +1392,7 @@ void NauAIAssistantPanel::showGuide()
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setStyleSheet(QStringLiteral("QScrollArea { background: transparent; }"));
     scroll->setWidget(buildGuideContent(scroll, [this]() {
-        m_chatStack->setCurrentWidget(m_chatArea);
-        m_guideShown = false;
-        if (m_footerWidget != nullptr) {
-            m_footerWidget->show();
-        }
-        if (m_helpButton != nullptr) {
-            m_helpButton->setChecked(false);
-        }
+        closeGuide();
     }));
     pageLayout->addWidget(scroll);
 
@@ -1410,6 +1408,18 @@ void NauAIAssistantPanel::showGuide()
 
     m_chatStack->setCurrentWidget(m_guidePage);
     m_guideShown = true;
+}
+
+void NauAIAssistantPanel::closeGuide()
+{
+    m_chatStack->setCurrentWidget(m_chatArea);
+    m_guideShown = false;
+    if (m_footerWidget != nullptr) {
+        m_footerWidget->show();
+    }
+    if (m_helpButton != nullptr) {
+        m_helpButton->setChecked(false);
+    }
 }
 
 void NauAIAssistantPanel::clearChat()

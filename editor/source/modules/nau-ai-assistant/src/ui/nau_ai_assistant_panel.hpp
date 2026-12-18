@@ -69,6 +69,7 @@ private:
     void showHelpNote();
     void renderGuide();
     void showGuide();
+    void closeGuide();
     void clearChat();
     QWidget* buildGuideContent(QWidget* parent, std::function<void()> onClose);
 
