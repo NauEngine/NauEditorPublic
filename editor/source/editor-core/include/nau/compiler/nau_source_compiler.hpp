@@ -48,6 +48,7 @@ class NauWinDllCompilerCpp : NauSourceCompiler
 public:
     bool publishProject(const NauProject& project, std::vector<std::string>& logStrings, std::function<void(const QString&)> stageSink) override;
     bool compileProjectSource(const NauProject& project, std::vector<std::string>& logStrings, std::function<void(const QString&)> stageSink) override;
+    bool compileProjectSource(const NauProject& project, std::vector<std::string>& logStrings, std::function<void(const QString&)> stageSink, const std::function<bool()>& isCancelled, ProgressSink progressSink);
     bool checkBuildTool(const NauProject& project, std::vector<std::string>& logStrings, std::function<void(const QString&)> stageSink) override;
     bool checkCmakeInPath(const NauProject& project, std::vector<std::string>& logStrings, std::function<void(const QString&)> stageSink) override;
     bool buildProject(const NauBuildSettings& buildSettings, const QString& projectRootDir, const QString& buildTool, std::vector<std::string>& logStrings, std::function<void(const QString&)> stageSink, const std::function<bool()>& isCancelled, ProgressSink progressSink = {}) override;

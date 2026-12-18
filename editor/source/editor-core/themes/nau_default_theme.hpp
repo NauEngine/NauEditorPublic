@@ -145,6 +145,7 @@ public:
     NauIcon iconDonePrimaryStyle() const override;
     NauIcon iconClosePrimaryStyle() const override;
     NauIcon iconSendPrimaryStyle() const override;
+    NauIcon iconHelp() const override;
 
     NauIcon iconAddPrimaryStyle() const override;
     NauIcon iconAddSecondaryStyle() const override;
@@ -255,6 +256,11 @@ public:
     NauWidgetStyle styleFeedbackTextEditWidget() const override;
     NauWidgetStyle styleToogleButton() const override;
     NauWidgetStyle styleResourceWidget() const override;
+
+    NauColor colorAccent() const override;
+    NauColor colorSuccess() const override;
+    NauColor colorDanger() const override;
+    NauWidgetStyle styleAssistantPill() const override;
 
 private:
     static NauFont registerFont(const QString& fileName);

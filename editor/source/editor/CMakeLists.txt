@@ -78,7 +78,7 @@ set_target_properties(${TargetName} PROPERTIES RUNTIME_OUTPUT_DIRECTORY_DEBUG ${
 set_target_properties(${TargetName} PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/Release/NauEditor)
 set(Qt6_deploy_libs Qt6OpenGL Qt6Network Qt6Widgets Qt6Core Qt6Gui Qt6Svg)
 
-add_dependencies(NauEditor SceneBaseSample BuildToolCmd NauUsdFormat NauAssetMetadata NauAssetProcessor NauSceneEditor NauGuiEditor NauAudioEditor NauAnimationClipEditor NauInputEditor NauMaterialEditor NauVFXEditor NauPhysicsEditor)
+add_dependencies(NauEditor SceneBaseSample BuildToolCmd NauUsdFormat NauAssetMetadata NauAssetProcessor NauSceneEditor NauGuiEditor NauAudioEditor NauAnimationClipEditor NauInputEditor NauMaterialEditor NauVFXEditor NauPhysicsEditor NauAIAssistant)
 
 if (WIN32)
     set_target_properties(${TargetName} PROPERTIES VS_DEBUGGER_ENVIRONMENT "PATH=$<TARGET_FILE_DIR:NauKernel>;${PXR_ENV_PATHS};%PATH%;${PXR_DEBUGER_ENV};${PXR_DEBUGER_PLUGINPATH}")

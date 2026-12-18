@@ -32,6 +32,7 @@ public:
 
     static NauLoggerRef editorLogger();
     static NauLoggerRef buildLogger();
+    static NauEngineEngineLogger& engineLogger();
 
     static NauLogModel& editorLogModel();
 

@@ -164,6 +164,428 @@
     </message>
 </context>
 <context>
+    <name>NauAIAssistantPanel</name>
+    <message>
+        <source>AI Assistant Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reject</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Answer quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reject all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Provider profile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ask the assistant...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>send</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>commands</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>switch profile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>clear context</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Assistant</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Configure profiles...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active profile: %1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Profiles: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Profile switched to: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Profile &quot;%1&quot; not found. Use /profile list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model changed to: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quality: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quality changed to: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown quality &quot;%1&quot;. Available: Fast, Balanced, Creative.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown command &quot;%1&quot;. Type /help.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>/help — commands · /clear — clear · /profile [name|list] — profile · /model &lt;name&gt; — model · /quality &lt;Fast|Balanced|Creative&gt; · /settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Expand / collapse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run action &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>streaming</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>overwrite</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>new file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The assistant wants to &lt;b&gt;write the file&lt;/b&gt; &quot;%1&quot; (%2 bytes, %3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build started.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build finished successfully.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build failed. Check the build log.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Guide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Game development assistant right in the editor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API key saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What is selected in the scene?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read config/app.json</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create a level config</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Commands</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>waiting for answer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Provider profile selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not needed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check the connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>in settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the assistant sees the scene and the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>reads and edits project files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>writes a file with your confirmation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>provider profiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>model and answer quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>all commands</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The dialog survives a restart. The assistant answers in your language and can ask clarifying questions — answer them right in the card.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ASSISTANT ASKS</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How to connect a model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1. Open settings (the gear icon in the panel header).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>2. Pick a profile (DeepSeek, Local Ollama) or add your own: name, base URL, model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3. Paste the API key - it is stored in the Windows Credential Manager, not in project files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>4. Press &quot;Test connection&quot;, then &quot;Save&quot;. A local Ollama endpoint needs no key.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model requirements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Any OpenAI-compatible endpoint (POST /chat/completions) with streaming (SSE) will work.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tools require function calling support in the model (e.g. deepseek-chat, gpt-4o).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A larger context window is better for long sessions; the limit is configurable in settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local: run Ollama and point the profile at http://localhost:11434/v1 with your model name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>[Build finished successfully] Summarize the build result briefly for the user.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>[Build FAILED] Read get_build_log, find the errors, fix them in the code and rebuild until the build succeeds. Report what was broken and how you fixed it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>NauAIAssistantSettingsDialog</name>
+    <message>
+        <source>AI Assistant Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Base URL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API Key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Context token limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Creative</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Profile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (copy)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Profiles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove profile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove profile &quot;%1&quot;? Its API key will be deleted from the system credential store.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicated profile &quot;%1&quot;; its API key was copied.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Testing connection...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connection OK.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Profile parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GigaChat uses OAuth 2.0. Paste the access token into API Key (not a plain key). Get it by exchanging client_id/client_secret at ngw.devices.sberbank.ru:9443/api/v2/oauth.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Anthropic&apos;s OpenAI-compatible layer supports chat, but tool calling is partial: the agent may not be able to use its tools.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local server. No API Key required - leave the field empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard OpenAI-compatible endpoint. Paste the provider&apos;s API Key.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>NauAboutDialog</name>
     <message>
         <source>About %1</source>
@@ -732,6 +1154,13 @@ All rights reserved</source>
     </message>
 </context>
 <context>
+    <name>NauInspectorVFXAssetSelector</name>
+    <message>
+        <source>VFX Asset</source>
+        <translation type="unfinished">VFX Asset</translation>
+    </message>
+</context>
+<context>
     <name>NauLogConstants</name>
     <message>
         <source>Debug</source>
@@ -1240,10 +1669,6 @@ All rights reserved</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Delete selected item(s)? This action cannot be undone.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Add</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1257,6 +1682,28 @@ All rights reserved</source>
     </message>
     <message>
         <source>Import asset to current content folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to paste the item(s). They may be in use, or the items with the same names already exist in the destination folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete selected item(s)? They will be moved to trash.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to move the selected item(s) to trash. They may be in use by the editor or another program.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The following folder(s) contain scenes or other items that cannot be moved or deleted:
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The following item(s) share a source file with other assets and cannot be moved separately:
+%1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2082,6 +2529,14 @@ All rights reserved</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Material Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AI Assistant</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Select a GameObject to begin animating.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2090,7 +2545,7 @@ All rights reserved</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Material Properties</source>
+        <source>Copy code</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
