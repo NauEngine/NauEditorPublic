@@ -2274,6 +2274,13 @@ All rights reserved</source>
     </message>
 </context>
 <context>
+    <name>NauUsdInspectorClient</name>
+    <message>
+        <source>Static bodies only</source>
+        <translation>Только статические тела</translation>
+    </message>
+</context>
+<context>
     <name>NauUsdPrimUtils</name>
     <message>
         <source>VFX Asset</source>

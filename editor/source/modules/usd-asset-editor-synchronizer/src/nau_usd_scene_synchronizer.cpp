@@ -300,6 +300,9 @@ NauUsdSceneSynchronizer::NauUsdSceneSynchronizer()
 
 NauUsdSceneSynchronizer::~NauUsdSceneSynchronizer()
 {
+    if (m_sceneTranslator) {
+        stopSyncFromEditorSceneInternal();
+    }
 }
 
 void NauUsdSceneSynchronizer::startSyncFromEditorScene(pxr::UsdStageRefPtr scene)
@@ -361,6 +364,10 @@ void NauUsdSceneSynchronizer::startSyncFromEditorSceneInternal(pxr::UsdStageRefP
         }
         m_cameraVisuals = eastl::make_unique<nau::editor::CameraVisuals>(*m_engineCurrentScene, [this](const nau::scene::CameraComponent& camera)
         {
+            if (!m_sceneTranslator)
+            {
+                return pxr::UsdPrim{};
+            }
             // A component may finish activating after the USD resync notification.
             auto adapter = findAdapter(m_sceneTranslator->getRootAdapter(), [&camera](const auto& candidate)
             {
@@ -372,6 +379,10 @@ void NauUsdSceneSynchronizer::startSyncFromEditorSceneInternal(pxr::UsdStageRefP
         co_await m_cameraVisuals->activate();
         m_cameraTransformWatcher = std::make_unique<UsdProxy::StageObjectChangedWatcher>(m_editorCurrentScene, [this](const pxr::UsdNotice::ObjectsChanged& notice)
         {
+            if (!m_sceneTranslator || !m_cameraVisuals)
+            {
+                return;
+            }
             for (const auto& path : changedTransformRoots(notice))
             {
                 updateCameraSubtree(adapterAtPath(m_sceneTranslator->getRootAdapter(), path), *m_cameraVisuals);
@@ -413,12 +424,13 @@ void NauUsdSceneSynchronizer::stopCameraVisuals()
 
 void NauUsdSceneSynchronizer::stopSyncFromEditorSceneInternal()
 {
+    if (auto translator = std::move(m_sceneTranslator)) {
+        Nau::EditorEngine().runTaskSync(translator->stopFollowing().detach());
+    }
     stopCameraVisuals();
     if (!m_engineCurrentScene) {
         return;
     }
-
-    m_sceneTranslator.reset();
 
     nau::getServiceProvider().get<nau::scene::ISceneManager>().deactivateScene(m_engineCurrentScene);
     m_engineCurrentScene = nullptr;
@@ -518,7 +530,7 @@ void NauUsdSceneSynchronizer::refreshCameraPreview()
                                        resolved = nau::scene::ObjectWeakRef<nau::scene::Component>{}, target = nau::editor::CameraVisuals::PreviewCamera{}]()
                                        mutable -> nau::editor::CameraVisuals::PreviewCamera
     {
-        if (!cameraPrim)
+        if (!cameraPrim || !m_sceneTranslator)
         {
             return {};
         }

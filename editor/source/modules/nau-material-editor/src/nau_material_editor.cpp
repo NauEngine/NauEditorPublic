@@ -10,6 +10,7 @@
 #include "nau/undo-redo/nau_usd_scene_commands.hpp"
 
 #include "nau/usd_meta_tools/usd_meta_generator.h"
+#include "nau/shared/file_system.h"
 
 #include <QFileInfo>
 
@@ -51,6 +52,9 @@ void NauMaterialEditor::initialize(NauEditorInterface* mainEditor)
 
 void NauMaterialEditor::terminate()
 {
+    if (auto translator = std::move(m_stageTranslator)) {
+        Nau::EditorEngine().runTaskSync(translator->stopFollowing().detach());
+    }
     if (m_sceneUndoRedoSystem) {
         m_sceneUndoRedoSystem->unbindCurrentScene();
     }
@@ -78,7 +82,7 @@ void NauMaterialEditor::preTerminate()
 void NauMaterialEditor::createAsset(const std::string& assetPath)
 {
     bool result = nau::UsdMetaGenerator::instance().generateAssetTemplate(assetPath, "Material", nau::MetaArgs());
-    if (!result || !std::filesystem::exists(assetPath)) {
+    if (!result || !std::filesystem::exists(std::filesystem::path(std::u8string(assetPath.begin(), assetPath.end())))) {
         NED_ERROR("Failed to create material asset.");
     }
 }
@@ -143,16 +147,17 @@ bool NauMaterialEditor::saveAsset(const std::string& assetPath)
     auto translator = mainSceneEditor.sceneSynchronizer().translator();
 
     std::function<void(UsdTranslator::IPrimAdapter::Ptr)> updatePrimMaterial;
-    std::filesystem::path currentAssetPath = m_materialAssetPath;
+    const std::filesystem::path currentAssetPath(std::u8string(m_materialAssetPath.begin(), m_materialAssetPath.end()));
     updatePrimMaterial = [currentAssetPath, &updatePrimMaterial, translator](UsdTranslator::IPrimAdapter::Ptr adapter) {
         if (adapter->getType() == "AssetMesh") {
             if (pxr::VtValue materialPath; UsdProxy::UsdProxyPrim(adapter->getPrim()).getProperty("Material:assign"_tftoken)->getValue(&materialPath))
             {
                 if(materialPath.CanCast<pxr::SdfAssetPath>())
                 {
-                    std::filesystem::path assetPath = materialPath.Get<pxr::SdfAssetPath>().GetResolvedPath();
+                    const auto& resolvedPath = materialPath.Get<pxr::SdfAssetPath>().GetResolvedPath();
+                    const std::filesystem::path assetPath(std::u8string(resolvedPath.begin(), resolvedPath.end()));
                     if (assetPath == currentAssetPath) {
-                        translator->forceUpdate(adapter->getPrim());
+                        translator->forceUpdate(adapter->getPrim()).detach();
                     }
                 }
             }
@@ -163,7 +168,9 @@ bool NauMaterialEditor::saveAsset(const std::string& assetPath)
             updatePrimMaterial(child.second);
         }
     };
-    updatePrimMaterial(translator->getRootAdapter());
+    if (translator && translator->getRootAdapter()) {
+        updatePrimMaterial(translator->getRootAdapter());
+    }
 
     NED_TRACE("Material asset saved to {}.", assetPath);
     return true;
@@ -290,10 +297,10 @@ void NauMaterialEditor::initInspectorClient()
 
 void NauMaterialEditor::openPreviewScene()
 {
-    const std::filesystem::path templatesPath = Nau::Editor().currentProject()->assetTemplatesFolder().toUtf8().constData();
+    const std::filesystem::path templatesPath = Nau::Editor().currentProject()->assetTemplatesFolder().toStdWString();
     if (std::filesystem::exists(templatesPath/"material_preview_sceneTemplate.nausd_scene"))
     {
-        m_previewStage = pxr::UsdStage::Open((templatesPath/"material_preview_sceneTemplate.nausd_scene").string());
+        m_previewStage = pxr::UsdStage::Open(nau::pathToUtf8(templatesPath/"material_preview_sceneTemplate.nausd_scene"));
     }
     if (!m_previewStage || !m_previewStage->GetPseudoRoot().IsValid() || !m_previewStage->GetDefaultPrim())
     {
@@ -363,7 +370,7 @@ void NauMaterialEditor::refreshPreviewMeshMaterial()
     }
     if (m_stageTranslator)
     {
-        m_stageTranslator->forceUpdate(previewMeshPrim);
+        m_stageTranslator->forceUpdate(previewMeshPrim).detach();
     }
 }
 
