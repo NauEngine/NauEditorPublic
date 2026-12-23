@@ -142,7 +142,6 @@ class NAU_USD_ASSET_EDITOR_COMMON_API NauCommandChangeUsdPrimAssetReference : pu
 {
 public:
     NauCommandChangeUsdPrimAssetReference(pxr::UsdStageRefPtr scene, const PXR_NS::SdfPath& path, const PXR_NS::VtValue& newValue);
-    NauCommandChangeUsdPrimAssetReference(pxr::UsdStageRefPtr scene, const PXR_NS::SdfPath& path, const PXR_NS::VtValue& initialValue, const PXR_NS::VtValue& newValue);
 
     void execute() override;
     void undo() override;

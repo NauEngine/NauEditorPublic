@@ -85,6 +85,9 @@ public:
 
     void changeMode(bool isPlaymode) override;
     PXR_NS::UsdPrim createPrim(const PXR_NS::SdfPath& parentPath, const PXR_NS::TfToken& name, const PXR_NS::TfToken& typeName, bool isComponent, std::string& uniquePath) override;
+    void removePrim(const std::string& path) override;
+    void setPrimProperty(const std::string& path, const std::string& propName, const std::string& valueString) override;
+    bool movePrim(const std::string& path, double x, double y, double z) override;
 
 private:
     NauUsdSceneEditor(const NauUsdSceneEditor&) = default;
@@ -133,6 +136,7 @@ private:
     // Viewport sync
     std::shared_ptr<NauUsdSceneSynchronizer> m_sceneSynchronizer;
     NauCallbackId m_transformToolCallbackId;
+    NauCallbackId m_cameraPreviewCallbackId;
 
     // Viewport tools
     NauCameraControllerInterfacePtr m_cameraController;

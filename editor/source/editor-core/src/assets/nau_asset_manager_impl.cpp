@@ -5,7 +5,6 @@
 #include "nau_assert.hpp"
 #include "nau_log.hpp"
 
-#include <unordered_set>
 #include "nau/service/service_provider.h"
 #include "nau/shared/file_system.h"
 #include "nau/usd_meta_tools/usd_meta_manager.h"
@@ -155,7 +154,13 @@ void NauAssetManager::onAssetChanged(const std::string& assetPath)
 
 void NauAssetManager::assetAdded(const std::string& assetPath)
 {
-    m_assetProcessor->importAsset(m_projectPath, std::filesystem::path(std::u8string(assetPath.begin(), assetPath.end())));
+    const std::filesystem::path nativeAssetPath(std::u8string(assetPath.begin(), assetPath.end()));
+    if (!m_assetProcessor->ensureUniqueUid(nativeAssetPath)) {
+        NED_ERROR("Failed to ensure unique uid for {}, import aborted", assetPath);
+        return;
+    }
+
+    m_assetProcessor->importAsset(m_projectPath, nativeAssetPath);
 
     m_assetDb.reloadAssetDB("assets_database/database.db");
     const auto sourcePath = sourcePathFromAsset(assetPath);

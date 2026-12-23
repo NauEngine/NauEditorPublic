@@ -402,6 +402,20 @@ NauDockManager* NauEditorWindow::dockManager() const noexcept
     return m_dockManager;
 }
 
+void NauEditorWindow::registerDockWidgetInViewMenu(ads::CDockWidget* dockWidget) const
+{
+    if (dockWidget == nullptr) {
+        return;
+    }
+
+    NauMainMenu* mainMenu = m_titleBar->menu().get();
+    NauMenu* menu = mainMenu->getMenu(NauMainMenu::MenuItem::View);
+    NED_ASSERT(menu);
+    if (menu != nullptr) {
+        menu->addAction(dockWidget->toggleViewAction());
+    }
+}
+
 NauShortcutHub* NauEditorWindow::shortcutHub() const noexcept
 {
     return m_shortcutHub;

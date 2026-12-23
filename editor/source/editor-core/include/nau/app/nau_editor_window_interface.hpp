@@ -36,6 +36,11 @@ public:
     virtual NauMainToolbar* toolbar() const noexcept = 0;
     virtual NauShortcutHub* shortcutHub() const noexcept = 0;
 
+    // Registers a dock widget's toggle view action in the "View" menu so the
+    // panel can be shown/hidden by the user. Used by editor modules that add
+    // their own dock panels.
+    virtual void registerDockWidgetInViewMenu(ads::CDockWidget* dockWidget) const = 0;
+
 protected:
     virtual NauWorldOutlinerWidget* outliner() const noexcept = 0;
     virtual NauInspectorPage* inspector() const noexcept = 0;

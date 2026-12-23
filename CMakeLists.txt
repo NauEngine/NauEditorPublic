@@ -53,6 +53,11 @@ include(NauGenFunctions)
 include(platformSpec/NauPlatformSetup)
 include(Packages)
 
+# Enable CTest discovery for the editor's unit tests (registered via
+# gtest_discover_tests in editor/tests). Added before the editor subdirectory
+# so ctest sees the tests, without enabling engine tests (NAU_CORE_TESTS is OFF).
+enable_testing()
+
 add_subdirectory(editor)
 add_subdirectory(installer)
 add_subdirectory(translations)
